@@ -11,6 +11,7 @@ Treat this as a software engineering project that ships a model. Keep the code s
 
 ## Git and GitHub
 
+- For this project, use normal Git for local repository operations and `scripts/git-with-openshell.sh` for authenticated Git transport. Every code publication, including updates to existing PR branches, must use the script. If the script fails, stop the network operation and report the error without credentials.
 - Keep one working checkout at `/sandbox/mle-mlops-project`. Ordinary local commands such as `git status`, `git diff`, `git add` and `git commit` use normal Git. Commit or push only after an explicit user request; review the intended files and commit history first.
 - Run authenticated Git operations inside OpenShell with `sh scripts/git-with-openshell.sh {ls-remote|fetch|pull|push} ...`. Use this script rather than plain network Git commands, GUI Push buttons or GitHub-plugin code writes. Do not bypass its credential/TLS checks or print tokens, placeholders or authorization headers. If it fails, report the error without exposing credentials; do not switch authentication paths automatically.
 - Keep the GitHub plugin available for repository context, issues, PRs and reviews. Request explicit user authorization for plugin writes. Do not use its APIs to upload code, create commits, update/delete branch refs or otherwise bypass the scripted Git path. These instructions guide agent behavior; they do not remove the plugin's technical permissions.
