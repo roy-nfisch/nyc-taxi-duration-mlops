@@ -84,6 +84,22 @@ ssh develop-workspace 'cd /sandbox/mle-mlops-project && git status -sb'
 On the Mac, use its configured `mle-week06` alias instead. The diagnostic commands
 and results are recorded in `audit/commands/2026-11-30-vscode-pty-diagnosis.md`.
 
+### Git and GitHub access
+
+Codex used the existing GitHub account connection established during setup for
+GitHub operations, including opening the project setup pull request. The
+connection's login location and credential storage have not been verified.
+
+Git commands run inside the OpenShell sandbox use the checkout's HTTPS remote.
+On 2026-11-30, `git ls-remote` could not connect to `github.com`, before any
+Git authentication could be tested. OpenShell's own Git integration has not
+been tried in this setup. Its network and authentication flow remains to be
+verified.
+
+The local setup commit and the equivalent commit created through the GitHub
+connection have different IDs. Reconcile the local and remote branch histories
+before the next Git push.
+
 ### Jupyter and project checks
 
 Use the existing Jupyter browser session inside OpenShell and the notebook in
