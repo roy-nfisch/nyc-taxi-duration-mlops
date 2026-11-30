@@ -166,5 +166,11 @@ cython_debug/
 /mlartifacts/
 /mlflow.db*
 
+# Machine-specific OpenShell exports and temporary admin downloads (rules only).
+/config/openshell/base-policy*.txt
+/config/openshell/mle-week06-policy*.yaml
+/config/openshell/github-credential.downloaded*.yaml
+
 # Local agent guidance
 /Agent.md
+/audit

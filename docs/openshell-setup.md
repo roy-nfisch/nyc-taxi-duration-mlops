@@ -41,6 +41,11 @@ tart run codex-vm --capture-system-keys --no-usb-accessories --no-audio
 
 ### Tart: verify SSH and open Codex Desktop
 
+Clipboard sharing stays enabled as a deliberate workspace feature. It can mirror
+host-copied secrets into Tart; use the Git guide's no-clipboard token-entry
+instructions when handling a real token. No VM restart or clipboard change is
+needed for this documentation update.
+
 In Tart's terminal, test the complete relay route:
 
 ```sh
@@ -71,8 +76,12 @@ pseudo-terminal. On 2026-11-30, the `sandbox` user received permission denied
 opening `/dev/ptmx` on `mle-week06`. The active `devpts` mount reported
 `ptmxmode=000`, and `/dev/pts/ptmx` had no permissions. The kernel reported
 zero PTYs in use out of a limit of 4,096. The OpenShell configuration or policy
-responsible for these permissions has not been identified. Changing the VS Code
-shell or terminal profile does not grant access to the remote PTY device.
+responsible for these permissions has not been confirmed. The base filesystem
+policy shared from the gateway does not list `/dev/ptmx` or `/dev/pts`, so
+Landlock is a possible contributor. The devpts mount also reports
+`ptmxmode=000`. Filesystem policy changes take effect on sandbox creation,
+according to the [OpenShell policy guide](https://docs.nvidia.com/openshell/v0.1.10/how-it-works/policies/manage-policies).
+Changing the VS Code shell or terminal profile does not grant remote PTY access.
 
 Run commands without allocating a PTY from a separate terminal. For example,
 from Tart use its `develop-workspace` SSH alias:
@@ -86,19 +95,12 @@ and results are recorded in `audit/commands/2026-11-30-vscode-pty-diagnosis.md`.
 
 ### Git and GitHub access
 
-Codex used the existing GitHub account connection established during setup for
-GitHub operations, including opening the project setup pull request. The
-connection's login location and credential storage have not been verified.
-
-Git commands run inside the OpenShell sandbox use the checkout's HTTPS remote.
-On 2026-11-30, `git ls-remote` could not connect to `github.com`, before any
-Git authentication could be tested. OpenShell's own Git integration has not
-been tried in this setup. Its network and authentication flow remains to be
-verified.
-
-The local setup commit and the equivalent commit created through the GitHub
-connection have different IDs. Reconcile the local and remote branch histories
-before the next Git push.
+Follow [the Git setup](git-setup.md): Git operations run in this one OpenShell
+checkout, using provider placeholders and an explicit repository-scoped HTTPS
+policy. The real GitHub token stays in the trusted Mac's OpenShell credential
+store. Push capability is deliberately granted; it is not a no-write boundary.
+The live provider/policy, fresh-process authentication and GitHub safeguards
+still need verification. No additional Mac publishing checkout/store is needed.
 
 ### Jupyter and project checks
 
@@ -124,7 +126,9 @@ Before refactoring, inspect the supplied notebook and its saved MLflow result.
 The reviewed run uses January 2024 Green Taxi data, filters durations to 1–60
 minutes and distances to 0.1–100 miles, and trains a DictVectorizer plus linear
 regression pipeline. Its recorded RMSE is **5.06885 minutes**. A registered
-model version exists. This is a saved baseline, not evidence of a fresh rerun.
+model version exists. A headless replay of all 18 code cells produced RMSE 5.068856934804463
+minutes twice. The small difference from the saved run remains unexplained;
+see `audit/commands/2026-11-30-taxi-baseline-replay.md`.
 
 Joblib reports that multiprocessing is unavailable in this sandbox and falls
 back to serial execution. Record that limitation when comparing run times.
