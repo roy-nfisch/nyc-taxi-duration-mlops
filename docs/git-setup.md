@@ -1,11 +1,12 @@
 # Set up GitHub access from OpenShell
 
-Follow these seven stages in order. **This is a how-to, not proof that live
-access has been configured.** We have one working checkout at
+Follow these seven stages when configuring Git access. The verification
+section records the operations tested in this workspace. We have one checkout at
 `/sandbox/mle-mlops-project`. Git commits, fetches and approved pushes run there.
-The real GitHub token stays in OpenShell's trusted Mac-side credential store;
-the VM receives an opaque placeholder. Push permission is intentionally usable,
-not a claim that the agent has no write access.
+The intended provider configuration stores the real GitHub token in the
+trusted Mac-side credential store and supplies an opaque placeholder to the
+workload. Push permission allows the reviewed branch updates. The verification
+section distinguishes observed operations from configuration still to inspect.
 
 ## 1. GitHub browser: choose permissions
 
@@ -252,8 +253,9 @@ git commit -m "Describe the change"
 sh scripts/git-with-openshell.sh push -u origin HEAD:refs/heads/feature/your-change
 ```
 
-Stop on unexpected/divergent history; older setup work produced different local
-and remote commit IDs. Reconcile without resetting user edits or force-pushing.
+The setup branch histories have been reconciled, and the helper and its tests
+are published in PR #2. For future work, inspect unexpected divergence before
+integrating changes and preserve existing worktree edits.
 Review all new commits for secrets, including ones absent from the final diff.
 Then open `roy-nfisch/mle-mlops-project` in GitHub's browser and create a PR for
 the pushed branch. No plugin/API write permission is needed. Review/merge remains
@@ -270,11 +272,22 @@ uv run --locked python -m unittest discover -s tests/security -p 'test_git_wrapp
 ```
 
 These cover credential rejection, scoped header construction, traces, TLS/CA,
-argument boundaries, encoding failures and Git exit codes. They do not verify
-the real OpenShell proxy or GitHub acceptance. Live token scope/storage, provider
-attachment, effective grants, fresh-process delivery and GitHub rules remain
-unapplied/unverified in this documentation task. No commit/push is authorized
-by this how-to itself.
+argument boundaries, encoding failures and Git exit codes. Run the synthetic
+tests after changing the helper or its tests. For application or notebook
+changes, run the relevant project checks.
+
+The helper successfully ran `ls-remote`, fetched the setup branch and pushed
+commits to that existing branch. The local and remote histories were reconciled,
+and the helper, its tests and `Agent.md` were published through the script.
+A public repository read alone does not establish authentication. The successful
+push verifies write access for the exercised repository and branch.
+
+Token scope/storage, the complete effective policy, delivery to every fresh
+process and GitHub branch safeguards still need independent verification.
+The profile and policy examples describe the intended configuration. Check the
+loaded gateway configuration before claiming that other destinations, branches
+or operations are blocked. Each commit or push requires an explicit user
+request under `Agent.md`.
 
 References: [OpenShell Git guide](https://github.com/roygrssmn/openshell-dev-guide/blob/main/apps/github.md),
 [NVIDIA v0.1.10 tutorial](https://docs.nvidia.com/openshell/v0.1.10/tutorials/github-push-access),

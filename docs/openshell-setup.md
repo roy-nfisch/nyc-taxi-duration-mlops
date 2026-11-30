@@ -1,7 +1,9 @@
 # Develop the taxi project in OpenShell
 
-Use one checkout inside OpenShell. Codex Desktop in Tart and VS Code connect
-to those same files; do not create another development checkout in Tart.
+Use one checkout inside OpenShell at `/sandbox/mle-mlops-project`. Codex on
+the Mac is the chosen development interface, with commands executing in the
+remote OpenShell workspace. VS Code and the optional Tart setup access the
+same checkout.
 The Mac host administers the gateway and keeps real credentials outside the
 development sandbox. These boundaries depend on the configured policy, not
 just the presence of a VM.
@@ -70,37 +72,35 @@ choose **Remote-SSH: Connect to Host…**, select **mle-week06**, then open
 code --new-window --remote ssh-remote+mle-week06 /sandbox/mle-mlops-project
 ```
 
-Both editors work on the same remote files. If the VS Code integrated terminal
-fails with `forkpty(3)`, the remote sandbox may be unable to allocate a
-pseudo-terminal. On 2026-11-30, the `sandbox` user received permission denied
-opening `/dev/ptmx` on `mle-week06`. The active `devpts` mount reported
-`ptmxmode=000`, and `/dev/pts/ptmx` had no permissions. The kernel reported
-zero PTYs in use out of a limit of 4,096. The OpenShell configuration or policy
-responsible for these permissions has not been confirmed. The base filesystem
-policy shared from the gateway does not list `/dev/ptmx` or `/dev/pts`, so
-Landlock is a possible contributor. The devpts mount also reports
-`ptmxmode=000`. Filesystem policy changes take effect on sandbox creation,
-according to the [OpenShell policy guide](https://docs.nvidia.com/openshell/v0.1.10/how-it-works/policies/manage-policies).
-Changing the VS Code shell or terminal profile does not grant remote PTY access.
+The earlier `forkpty(3)` failure was traced to terminal-device access in the
+sandbox filesystem policy. The repair and its verification are recorded below.
+NFISCH-10 is complete following the decision to use Codex on the Mac. The
+optional VS Code terminal repair is also documented for future use.
 
-Run commands without allocating a PTY from a separate terminal. For example,
-from Tart use its `develop-workspace` SSH alias:
+For a command from a separate Mac terminal, use the configured SSH alias:
 
 ```sh
-ssh develop-workspace 'cd /sandbox/mle-mlops-project && git status -sb'
+ssh mle-week06 'cd /sandbox/mle-mlops-project && git status -sb'
 ```
 
-On the Mac, use its configured `mle-week06` alias instead. The diagnostic commands
-and results are recorded in `audit/commands/2026-11-30-vscode-pty-diagnosis.md`.
+From Tart, use its `develop-workspace` alias. Command evidence is kept under
+`audit/commands`.
 
 ### Git and GitHub access
 
-Follow [the Git setup](git-setup.md): Git operations run in this one OpenShell
-checkout, using provider placeholders and an explicit repository-scoped HTTPS
-policy. The real GitHub token stays in the trusted Mac's OpenShell credential
-store. Push capability is deliberately granted; it is not a no-write boundary.
-The live provider/policy, fresh-process authentication and GitHub safeguards
-still need verification. No additional Mac publishing checkout/store is needed.
+Follow [the Git setup](git-setup.md). Local repository operations use normal
+Git. Authenticated `ls-remote`, `fetch`, `pull` and `push` use
+`sh scripts/git-with-openshell.sh <operation> <arguments>` inside OpenShell.
+The helper successfully fetched and pushed the setup branch. The branch
+histories were reconciled, and the helper, tests and `Agent.md` were published
+to PR #2 through the script.
+
+The provider design keeps the real GitHub token in the trusted Mac's OpenShell
+credential store and supplies a placeholder to the workload. The successful
+push verifies write access for the exercised repository and branch. It does
+not independently verify token scope/storage, all effective policy grants,
+provider delivery to every fresh process or GitHub branch safeguards. Record
+those as unverified until their gateway or GitHub configuration is inspected.
 
 ### Jupyter and project checks
 
@@ -128,7 +128,7 @@ minutes and distances to 0.1–100 miles, and trains a DictVectorizer plus linea
 regression pipeline. Its recorded RMSE is **5.06885 minutes**. A registered
 model version exists. A headless replay of all 18 code cells produced RMSE 5.068856934804463
 minutes twice. The small difference from the saved run remains unexplained;
-see `audit/commands/2026-11-30-taxi-baseline-replay.md`.
+see the taxi baseline replay evidence under `audit/commands`.
 
 Joblib reports that multiprocessing is unavailable in this sandbox and falls
 back to serial execution. Record that limitation when comparing run times.
@@ -137,7 +137,7 @@ historical replay, not a pickup-time ETA service.
 
 ## Next steps
 
-1. Reproduce the notebook baseline, then extract reusable training code.
+1. Extract reusable training code and compare it with the reproduced baseline.
 2. Track the training data with DVC and training runs/artifacts with MLflow.
 3. Run taxi training in GitHub Actions; the Iris reference workflow is separate.
 4. Serve the saved model and verify a real prediction request.
@@ -146,3 +146,35 @@ historical replay, not a pickup-time ETA service.
 Keep command evidence under `audit/commands`, with execution location, chat ID,
 purpose and results. Exclude credentials, private keys and login tokens.
 Record architectural trade-offs alongside working commands for the presentation.
+
+
+## VS Code terminal: forkpty repair
+
+The integrated terminal failed because the OpenShell filesystem policy did
+not allow the VM's terminal devices. The fix adds `/dev/ptmx` and `/dev/pts`
+to the existing `filesystem_policy.read_write` list. These are guest devices,
+not Mac mounts. Keep the other filesystem and network restrictions.
+
+This was tested first in disposable sandboxes. Because filesystem policy is
+fixed at creation, `mle-week06` was recreated from the original tools image,
+with its workspace restored from a private Mac backup. The sandbox name,
+`/sandbox/mle-mlops-project` path, Git history and existing Mac-stored GitHub
+credential attachment were preserved. The new SSH public host key was checked
+against the authenticated gateway before updating Mac and Tart pins.
+
+Verification passed: all 48,489 archived project files matched before this
+documentation addition; the notebook edits and `codex-mac-host.md` were retained.
+The actual VS Code integrated terminal ran `pwd` in this checkout. Python PTY
+creation, VS Code's terminal library and a synthetic Jupyter kernel test passed.
+Codex sign-in and the Git helper's read-only GitHub check also passed. No commit
+or push was performed during the repair.
+
+If the terminal fails again, reconnect VS Code, run **Developer: Reload Window**,
+and open a new terminal. Do not grant all of `/dev`, enable user namespaces or
+disable OpenShell isolation. Codex's inner `bwrap` restriction is separate;
+keep its Full access setting scoped to remote execution inside OpenShell.
+
+The temporary gateway image-import setting was restored to its original value.
+A direct image-reference replacement passed stop/start with driver overrides
+disabled. Use that route; an archive-imported test VM could not restart after
+the temporary import setting was removed.
