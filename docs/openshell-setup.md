@@ -11,11 +11,85 @@ For SSH keys, hostname selection and connection errors, follow the
 It covers the separate Mac relay and OpenShell host-key checks. Do not copy
 private SSH files or tokens into this repository.
 
-## Check the workspace
+## Open the development environment
 
-From Tart, use your configured SSH alias to run `hostname; pwd`. Confirm that
-the hostname is the intended OpenShell sandbox. Then open its existing project
-folder in Codex Desktop. In this setup it is `/sandbox/mle-mlops-project`.
+If Jupyter and SSH already work, do not restart the sandbox or start another
+relay. The commands below use this setup's names; Mac and Tart SSH aliases
+are different.
+
+### Physical Mac: OpenShell and Tart
+
+Check the existing sandbox:
+
+```sh
+openshell --gateway openshell --workspace default sandbox get mle-week06
+```
+
+Only if stopped, start it:
+
+```sh
+openshell --gateway openshell --workspace default sandbox start mle-week06
+```
+
+The gateway and sandbox are background services. If the gateway itself is
+unavailable, follow the OpenShell guide rather than creating another gateway.
+If the Tart VM is not already running, open it from the Mac terminal:
+
+```sh
+tart run codex-vm --capture-system-keys --no-usb-accessories --no-audio
+```
+
+### Tart: verify SSH and open Codex Desktop
+
+In Tart's terminal, test the complete relay route:
+
+```sh
+ssh develop-workspace 'hostname; pwd'
+```
+
+Expect hostname `mle-week06`; a working connection also means the relay is
+running. For failures, use the linked SSH guide above. Keep its strict checks.
+
+Open Codex Desktop in Tart, select the existing `develop-workspace` SSH
+connection and open `/sandbox/mle-mlops-project`. A terminal SSH check alone
+does not switch Desktop's execution environment. Ask Desktop to run
+`hostname; pwd` and verify the sandbox name and project path.
+
+### Physical Mac: optional VS Code editor
+
+Install the Remote - SSH extension. Open the command palette with Cmd+Shift+P,
+choose **Remote-SSH: Connect to Host…**, select **mle-week06**, then open
+`/sandbox/mle-mlops-project`. With the `code` command installed:
+
+```sh
+code --new-window --remote ssh-remote+mle-week06 /sandbox/mle-mlops-project
+```
+
+Both editors work on the same remote files. If the VS Code integrated terminal
+fails with `forkpty(3)`, the remote sandbox may be unable to allocate a
+pseudo-terminal. On 2026-11-30, the `sandbox` user received permission denied
+opening `/dev/ptmx` on `mle-week06`. The active `devpts` mount reported
+`ptmxmode=000`, and `/dev/pts/ptmx` had no permissions. The kernel reported
+zero PTYs in use out of a limit of 4,096. The OpenShell configuration or policy
+responsible for these permissions has not been identified. Changing the VS Code
+shell or terminal profile does not grant access to the remote PTY device.
+
+Run commands without allocating a PTY from a separate terminal. For example,
+from Tart use its `develop-workspace` SSH alias:
+
+```sh
+ssh develop-workspace 'cd /sandbox/mle-mlops-project && git status -sb'
+```
+
+On the Mac, use its configured `mle-week06` alias instead. The diagnostic commands
+and results are recorded in `audit/commands/2026-11-30-vscode-pty-diagnosis.md`.
+
+### Jupyter and project checks
+
+Use the existing Jupyter browser session inside OpenShell and the notebook in
+this checkout, not a separate Mac or Tart copy. Follow the OpenShell Jupyter
+guide if it needs restarting; do not start a second server blindly.
+No Docker API or monitoring services are needed for the initial training baseline.
 
 Inside that project, run:
 
