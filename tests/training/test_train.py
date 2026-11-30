@@ -1,0 +1,122 @@
+"""Regression checks for notebook preprocessing and the training entry point."""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+import pandas as pd
+import skops.io
+from pandas.testing import assert_frame_equal
+from sklearn.model_selection import train_test_split
+
+from src.preprocess import FEATURES, TARGET, preprocess
+from src.train import RANDOM_STATE, TEST_SIZE, evaluate_model, train
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def trips(durations, distances):
+    pickup = pd.Timestamp("2024-01-01")
+    return pd.DataFrame({
+        "lpep_pickup_datetime": pickup,
+        "lpep_dropoff_datetime": pickup + pd.to_timedelta(durations, unit="min"),
+        "PULocationID": 42,
+        "DOLocationID": 43,
+        "trip_distance": distances,
+    })
+
+
+class PreprocessTests(unittest.TestCase):
+    def test_inclusive_filters_categories_and_input_preservation(self):
+        raw = trips(
+            [1, 60, 0.99, 60.01, 10, 10, 10, 10, None],
+            [0.1, 100, 1, 1, 0.09, 100.01, None, 2, 1],
+        )
+        before = raw.copy(deep=True)
+        prepared = preprocess(raw)
+        assert_frame_equal(raw, before)
+        self.assertEqual(prepared.index.tolist(), [0, 1, 7])
+        self.assertEqual(prepared.columns.tolist(), FEATURES + [TARGET])
+        self.assertEqual(prepared[TARGET].tolist(), [1.0, 60.0, 10.0])
+        self.assertEqual(prepared["PULocationID"].tolist(), ["42"] * 3)
+        self.assertEqual(prepared["DOLocationID"].tolist(), ["43"] * 3)
+
+
+class TrainingTests(unittest.TestCase):
+    def test_command_artifact_reload_and_metrics(self):
+        raw = trips(list(range(1, 21)), list(range(1, 21)))
+        with tempfile.TemporaryDirectory() as temporary:
+            data_path = Path(temporary) / "trips.parquet"
+            model_path = Path(temporary) / "models" / "taxi.skops"
+            raw.to_parquet(data_path)
+            completed = subprocess.run(
+                [sys.executable, "-m", "src.train", "--data-path", str(data_path),
+                 "--model-path", str(model_path)],
+                cwd=ROOT, capture_output=True, text=True, check=True, timeout=60,
+            )
+            metrics = json.loads(completed.stdout)
+            self.assertEqual(metrics["raw_rows"], 20)
+            self.assertEqual(metrics["train_rows"], 16)
+            self.assertEqual(metrics["test_rows"], 4)
+            self.assertEqual(metrics["model_path"], str(model_path))
+            model = skops.io.load(model_path)
+            prepared = preprocess(raw)
+            _, test_features, _, test_target = train_test_split(
+                prepared[FEATURES], prepared[TARGET],
+                random_state=RANDOM_STATE, test_size=TEST_SIZE,
+            )
+            self.assertAlmostEqual(
+                evaluate_model(model, test_features, test_target), metrics["rmse_minutes"],
+            )
+            self.assertLess(metrics["rmse_minutes"], 1e-8)
+            names = model[0].get_feature_names_out()
+            self.assertIn("PULocationID=42", names)
+            self.assertIn("DOLocationID=43", names)
+            self.assertTrue(np.isfinite(model.predict([
+                {"PULocationID": "999", "DOLocationID": "998", "trip_distance": 2},
+            ])).all())
+
+    def test_empty_filtered_data_does_not_create_a_model(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_path = Path(temporary) / "trips.parquet"
+            model_path = Path(temporary) / "taxi.skops"
+            trips([0], [1]).to_parquet(data_path)
+            with self.assertRaisesRegex(ValueError, "At least two trips"):
+                train(data_path, model_path)
+            self.assertFalse(model_path.exists())
+
+    def test_serialization_failure_preserves_existing_artifact(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_path = Path(temporary) / "trips.parquet"
+            model_path = Path(temporary) / "taxi.skops"
+            trips(list(range(1, 21)), list(range(1, 21))).to_parquet(data_path)
+            model_path.write_bytes(b"previous model")
+
+            def fail_dump(model, path):
+                path.write_bytes(b"partial output")
+                raise OSError("Interrupted save")
+
+            with patch("src.train.skops.io.dump", side_effect=fail_dump):
+                with self.assertRaisesRegex(OSError, "Interrupted save"):
+                    train(data_path, model_path)
+            self.assertEqual(model_path.read_bytes(), b"previous model")
+            self.assertEqual(sorted(p.name for p in Path(temporary).iterdir()),
+                             ["taxi.skops", "trips.parquet"])
+
+    def test_input_data_cannot_be_overwritten_by_model(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data_path = Path(temporary) / "trips.parquet"
+            trips([1, 2], [1, 2]).to_parquet(data_path)
+            before = data_path.read_bytes()
+            with self.assertRaisesRegex(ValueError, "different path"):
+                train(data_path, data_path)
+            self.assertEqual(data_path.read_bytes(), before)
+
+
+if __name__ == "__main__":
+    unittest.main()

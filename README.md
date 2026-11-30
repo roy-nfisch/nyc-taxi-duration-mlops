@@ -164,6 +164,42 @@ Then open [01-train-ml-model.ipynb](01-train-ml-model.ipynb) and select the Pyth
 
 Run the notebook from the project root. Python commands use `uv run`, so the environment is selected automatically; no manual activation is needed.
 
+## Taxi training
+
+From the project root, train on the local January 2024 Green Taxi parquet:
+
+```sh
+uv sync --locked
+uv run --locked python -m src.train
+```
+
+The input is `data/green_tripdata_2024-01.parquet`. Supply an existing local
+parquet file with `--data-path` and choose the output with `--model-path`.
+The command saves `models/taxi-duration.skops` and prints row counts and RMSE
+in minutes as JSON. Generated models are ignored by Git. A failed serialization
+keeps the previous model intact.
+
+The extracted pipeline preserves the notebook's inclusive duration filter
+(1–60 minutes), distance filter (0.1–100 miles), categorical pickup/drop-off IDs,
+DictVectorizer and LinearRegression. Evaluation uses an 80/20 split with
+`random_state=42`. The notebook remains available for experimentation.
+
+The extracted command produced RMSE **5.068856934804463 minutes** from 52,386
+filtered trips. Reloaded predictions matched a fresh notebook baseline across
+all 10,478 held-out trips. The difference from the saved baseline of
+5.06884554135173 minutes is about 0.00001139 minutes. Baseline comparisons use
+an absolute tolerance of 0.0001 minutes (0.006 seconds), covering this observed
+numerical difference. Its cause remains unverified.
+
+This is historical replay using measured trip distance. DVC data retrieval and
+MLflow tracking for this training entry point are the next project task.
+
+Run the focused regression checks with:
+
+```sh
+uv run --locked python -m unittest discover -s tests/training -p 'test_*.py' -v
+```
+
 ## References & Further Reading
 
 - [DVC Pipelines](https://dvc.org/doc/user-guide/pipelines): Version training inputs and reproduce dependent stages.
