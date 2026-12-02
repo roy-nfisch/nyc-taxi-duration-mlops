@@ -228,6 +228,18 @@ See [CI setup and result inspection](docs/taxi-ci.md) for triggers, local
 rehearsal and how to open downloaded results. A GitHub-hosted run remains to be
 verified after publication.
 
+## Taxi prediction API
+
+Serve the saved model with FastAPI using `.env` settings:
+
+```sh
+uv run --locked python -m src.api --env-file .env
+```
+
+See [API setup and requests](docs/taxi-api.md) for required settings, the prediction
+schema and validation. The endpoint predicts duration in minutes for historical
+replay using measured trip distance.
+
 ## Tests
 
 Tests use explicit pytest annotations. Registered categories are `unit` and
