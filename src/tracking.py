@@ -4,7 +4,6 @@ The tracker owns a client for one tracking store. Runtime configuration is
 passed in by the training command, keeping environment loading at the boundary.
 """
 
-import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -53,7 +52,8 @@ class MlflowTracker:
     ) -> dict[str, str]:
         """Persist a fitted pipeline and return its run ID and model URI.
 
-        ``data_path`` is the parquet used for training. ``metrics`` contains
+        ``data_path`` identifies the source filename and is never reopened.
+        ``metrics`` contains the SHA-256 of the bytes parsed for training,
         row counts and RMSE in minutes. ``settings`` supplies the actual filter,
         split and experiment configuration for this run.
 
@@ -61,7 +61,8 @@ class MlflowTracker:
         parameters, evaluation metrics, metadata JSON and an MLflow sklearn
         model using skops serialization. Model serialization uses the supplied
         fitted object, independent of concurrent local artifact replacement.
-        Logging failures mark the created run FAILED and propagate to the caller.
+        Logging failures mark the created run FAILED; process interruptions
+        mark it KILLED. The original exception propagates to the caller.
         """
         run = self.client.create_run(self._experiment_id(settings.experiment_name), tags={
             "mlflow.runName": "taxi-linear-regression",
@@ -69,11 +70,9 @@ class MlflowTracker:
         })
         run_id = run.info.run_id
         try:
-            with data_path.open("rb") as dataset:
-                dataset_sha256 = hashlib.file_digest(dataset, "sha256").hexdigest()
             parameters = {
                 "dataset": data_path.name,
-                "dataset_sha256": dataset_sha256,
+                "dataset_sha256": metrics["dataset_sha256"],
                 "features": json.dumps(FEATURES),
                 "target": TARGET,
                 "duration_min_minutes": settings.duration_min,
@@ -97,6 +96,9 @@ class MlflowTracker:
                 metadata = Path(temporary) / "training.json"
                 metadata.write_text(json.dumps({"parameters": parameters, "metrics": metrics}, indent=2))
                 self.client.log_artifact(run_id, str(metadata))
+        except (KeyboardInterrupt, SystemExit):
+            self.client.set_terminated(run_id, status="KILLED")
+            raise
         except Exception:
             self.client.set_terminated(run_id, status="FAILED")
             raise

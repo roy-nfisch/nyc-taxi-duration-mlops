@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from mlflow import MlflowClient
+import mlflow.sklearn
 import numpy as np
 import pandas as pd
 import pytest
@@ -59,6 +61,11 @@ class TrainingTests(unittest.TestCase):
             data_path = Path(temporary) / "trips.parquet"
             model_path = Path(temporary) / "models" / "taxi.skops"
             raw.to_parquet(data_path)
+            client = MlflowClient(tracking_uri=f"sqlite:///{temporary}/mlflow.db")
+            artifact_root = Path(temporary) / "artifacts"
+            client.create_experiment(
+                "taxi-duration-training", artifact_location=artifact_root.as_uri(),
+            )
             completed = subprocess.run(
                 [sys.executable, "-m", "src.train", "--data-path", str(data_path),
                  "--model-path", str(model_path),
@@ -74,15 +81,16 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(metrics["test_rows"], 4)
             self.assertEqual(metrics["model_path"], str(model_path))
             model = skops.io.load(model_path)
-            from mlflow import MlflowClient
-            import mlflow.sklearn
-
-            client = MlflowClient(tracking_uri=f"sqlite:///{temporary}/mlflow.db")
             run = client.get_run(metrics["run_id"])
             self.assertEqual(run.info.status, "FINISHED")
             self.assertEqual(run.data.params["random_state"], "42")
             self.assertEqual(run.data.metrics["rmse_minutes"], metrics["rmse_minutes"])
-            artifact = client.download_artifacts(metrics["run_id"], "model")
+            self.assertTrue(run.info.artifact_uri.startswith(artifact_root.as_uri() + "/"))
+            download_root = Path(temporary) / "downloads"
+            download_root.mkdir()
+            artifact = client.download_artifacts(
+                metrics["run_id"], "model", dst_path=str(download_root),
+            )
             tracked_model = mlflow.sklearn.load_model(artifact)
             prepared = preprocess(raw)
             _, test_features, _, test_target = train_test_split(

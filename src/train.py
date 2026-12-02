@@ -2,6 +2,8 @@
 
 import argparse
 from dataclasses import asdict, dataclass, replace
+import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -34,7 +36,7 @@ class TrainingTracker(Protocol):
         self, model: Pipeline, data_path: Path,
         metrics: dict[str, float | int | str], settings: TrainingSettings,
     ) -> dict[str, str]:
-        """Return run_id and model_uri after recording model and metadata."""
+        """Record metrics including snapshot dataset_sha256; return run_id/model_uri."""
         ...
 
 
@@ -50,6 +52,7 @@ class TrainingResult:
     test_size: float
     random_state: int
     model_path: str
+    dataset_sha256: str
     run_id: str | None = None
     model_uri: str | None = None
 
@@ -87,6 +90,7 @@ class TaxiTrainer:
 
     Settings define paths, filters and split behavior. The preprocessor owns
     feature preparation and the optional tracker records the trained result.
+    Injected preprocessors must use the same filter bounds as settings.
     Neither this class nor its dependencies load runtime environment values.
     """
 
@@ -99,10 +103,18 @@ class TaxiTrainer:
         self.settings = settings
         self.preprocessor = preprocessor if preprocessor is not None else TaxiPreprocessor(settings)
         self.tracker = tracker
+        self._validate_preprocessor_settings()
+
+    def _validate_preprocessor_settings(self) -> None:
+        """Reject filter drift before preparation or any artifact writes."""
+        for name in ("duration_min", "duration_max", "distance_min", "distance_max"):
+            if getattr(self.preprocessor.settings, name) != getattr(self.settings, name):
+                raise ValueError(f"Preprocessor {name} must match training settings.")
 
     def run(self) -> TrainingResult:
         """Read local parquet, prepare/split trips, fit, evaluate and persist.
 
+        The parquet is read into memory once for parsing and its SHA-256.
         At least two prepared trips are required. The output directory is
         created as needed. A previous local model is replaced only after
         serialization succeeds. Each tracker receives the fitted model and
@@ -110,7 +122,12 @@ class TaxiTrainer:
         after the local model is saved. Data, schema and filesystem errors
         also propagate, preserving their original exception details.
         """
-        dataframe = pd.read_parquet(self.settings.data_path)
+        self._validate_preprocessor_settings()
+        # Hash and parse the same snapshot, even if the source path is replaced.
+        dataset = self.settings.data_path.read_bytes()
+        dataset_sha256 = hashlib.sha256(dataset).hexdigest()
+        dataframe = pd.read_parquet(BytesIO(dataset))
+        del dataset
         prepared = self.preprocessor.prepare(dataframe)
         if len(prepared) < 2:
             raise ValueError("At least two trips must remain after preprocessing.")
@@ -129,7 +146,7 @@ class TaxiTrainer:
             rmse_minutes=rmse, raw_rows=len(dataframe), prepared_rows=len(prepared),
             train_rows=len(train_features), test_rows=len(test_features),
             test_size=self.settings.test_size, random_state=self.settings.random_state,
-            model_path=str(self.settings.model_path),
+            model_path=str(self.settings.model_path), dataset_sha256=dataset_sha256,
         )
         if self.tracker is not None:
             tracking = self.tracker.log(model, self.settings.data_path, result.to_dict(), self.settings)
