@@ -218,6 +218,16 @@ the local model has been saved. Inspect the template's local store with:
 uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
+## Automated taxi training
+
+The [Taxi Training workflow](.github/workflows/taxi-training.yaml) runs unit tests
+on `ubuntu-slim`, then integration tests and MLflow training on `ubuntu-26.04`
+using checksum-verified DVC data. It retains the model, metrics and inspectable
+MLflow experiment as workflow artifacts.
+See [CI setup and result inspection](docs/taxi-ci.md) for triggers, local
+rehearsal and how to open downloaded results. A GitHub-hosted run remains to be
+verified after publication.
+
 ## Tests
 
 Tests use explicit pytest annotations. Registered categories are `unit` and

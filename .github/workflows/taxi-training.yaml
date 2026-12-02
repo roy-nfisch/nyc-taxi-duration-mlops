@@ -1,0 +1,149 @@
+name: Taxi Training
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/taxi-training.yaml'
+      - '.python-version'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.env.example'
+      - 'src/**'
+      - 'tests/**'
+      - 'scripts/run-taxi-training.sh'
+      - 'data/*.dvc'
+  pull_request:
+    paths:
+      - '.github/workflows/taxi-training.yaml'
+      - '.python-version'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.env.example'
+      - 'src/**'
+      - 'tests/**'
+      - 'scripts/run-taxi-training.sh'
+      - 'data/*.dvc'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taxi-training-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.2.0
+        with:
+          version: '0.13.5'
+
+      - name: Install Python and locked dependencies
+        run: |
+          uv python install
+          uv sync --locked
+
+      - name: Run unit tests
+        run: uv run --locked pytest -m unit --junitxml="$RUNNER_TEMP/unit-test-results.xml"
+
+      - name: Retain unit test report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: taxi-unit-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/unit-test-results.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+  train:
+    needs: unit-tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      TAXI_DVC_FILE: data/green_tripdata_2024-01.parquet.dvc
+      MLFLOW_PORT: '5000'
+      MLFLOW_EXPERIMENT_NAME: taxi-duration-ci
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Initialize runtime paths
+        id: runtime-paths
+        run: |
+          {
+            echo "TAXI_CI_OUTPUT_DIR=$RUNNER_TEMP/taxi-training"
+            echo "TAXI_DATA_PATH=$RUNNER_TEMP/taxi-input/green_tripdata_2024-01.parquet"
+            echo "TAXI_MODEL_PATH=$RUNNER_TEMP/taxi-training/model.skops"
+          } >> "$GITHUB_ENV"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.2.0
+        with:
+          version: '0.13.5'
+
+      - name: Install Python and locked dependencies
+        run: |
+          uv python install
+          uv sync --locked
+
+      - name: Run integration tests
+        run: uv run --locked pytest -m integration --junitxml="$RUNNER_TEMP/integration-test-results.xml"
+
+      - name: Retrieve versioned taxi data
+        env:
+          DATASET_URL: https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2024-01.parquet
+          DATASET_SHA256: 1512a953bed564ac68dcb622827424dfb4f68ad93c2a4572e50ef6ab0b09c1ad
+        run: |
+          mkdir -p "$(dirname "$TAXI_DATA_PATH")"
+          curl --disable --fail --silent --show-error --proto '=https' \
+            --connect-timeout 10 --max-time 120 \
+            --output "$TAXI_DATA_PATH.part" "$DATASET_URL"
+          printf '%s  %s\n' "$DATASET_SHA256" "$TAXI_DATA_PATH.part" | sha256sum -c -
+          mv "$TAXI_DATA_PATH.part" "$TAXI_DATA_PATH"
+
+      - name: Train through MLflow and verify saved models
+        run: bash scripts/run-taxi-training.sh
+
+      - name: Publish training summary
+        run: |
+          {
+            echo '### Taxi training verification'
+            echo 'Historical replay using measured trip distance.'
+            echo '```json'
+            cat "$TAXI_CI_OUTPUT_DIR/verification.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Retain tests and MLflow evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: taxi-training-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/taxi-training/
+            ${{ runner.temp }}/integration-test-results.xml
+          if-no-files-found: warn
+          retention-days: 14

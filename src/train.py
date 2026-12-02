@@ -1,11 +1,13 @@
 """Train a configured Green Taxi duration pipeline for historical replay."""
 
 import argparse
+from contextlib import redirect_stdout
 from dataclasses import asdict, dataclass, replace
 import hashlib
 from io import BytesIO
 import json
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from typing import Protocol
 
@@ -223,7 +225,9 @@ def main() -> None:
         from src.tracking import MlflowTracker
 
         tracker = MlflowTracker(settings.tracking_uri)
-    result = TaxiTrainer(settings, tracker=tracker).run()
+    # MLflow can print run links; keep stdout reserved for the JSON result.
+    with redirect_stdout(sys.stderr):
+        result = TaxiTrainer(settings, tracker=tracker).run()
     print(json.dumps(result.to_dict(), indent=2))
 
 
