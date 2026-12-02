@@ -18,7 +18,8 @@ import skops.io
 from pandas.testing import assert_frame_equal
 from sklearn.model_selection import train_test_split
 
-from src.preprocess import FEATURES, TARGET, preprocess
+from src.features import FEATURES, TARGET
+from src.preprocess import preprocess
 from src.train import RANDOM_STATE, TEST_SIZE, evaluate_model, main, train
 
 ROOT = Path(__file__).resolve().parents[2]

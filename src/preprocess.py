@@ -4,9 +4,7 @@ import pandas as pd
 
 from src.config import PreprocessingSettings
 
-FEATURES = ["PULocationID", "DOLocationID", "trip_distance"]
-TARGET = "duration"
-LOCATION_COLUMNS = ["PULocationID", "DOLocationID"]
+from src.features import DISTANCE_COLUMN, FEATURES, TARGET, LOCATION_COLUMNS
 
 # Compatibility aliases for callers using the reviewed baseline defaults.
 _DEFAULTS = PreprocessingSettings()
@@ -38,7 +36,7 @@ class TaxiPreprocessor:
             dataframe["lpep_dropoff_datetime"] - dataframe["lpep_pickup_datetime"]
         ).dt.total_seconds() / 60
         valid_trips = duration.between(self.settings.duration_min, self.settings.duration_max)
-        valid_trips &= dataframe["trip_distance"].between(
+        valid_trips &= dataframe[DISTANCE_COLUMN].between(
             self.settings.distance_min, self.settings.distance_max,
         )
         prepared = dataframe.loc[valid_trips, FEATURES].copy()

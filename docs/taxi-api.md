@@ -72,3 +72,32 @@ prediction errors. A real HTTP
 rehearsal must additionally compare a held-out taxi request with the saved
 pipeline's direct prediction; record that evidence before completing serving.
 Monitoring the prediction flow follows separately.
+
+
+## Code organization
+
+```text
+src/
+├── api.py             # FastAPI routes, lifespan and launcher
+├── schemas.py         # Pydantic request/response contracts
+├── predictor.py       # Predictor protocol, artifact validation and inference
+├── config.py          # Training/serving settings and shared dotenv loader
+├── features.py        # Shared columns, inference encoding and feature checks
+├── preprocess.py      # Reviewed training-data preparation
+├── train.py           # Training orchestration and CLI
+├── tracking.py        # MLflow persistence
+└── check_training.py  # Data, run and saved-model verification
+
+tests/
+├── serving/
+│   ├── test_api.py      # HTTP, lifecycle and security checks
+│   └── test_serving.py  # Settings, schemas and predictor checks
+├── training/           # Training and tracking checks
+├── ci/                 # Workflow and orchestration checks
+├── security/           # Git/OpenShell security checks
+└── test_features.py    # Shared feature-contract checks
+```
+
+Settings load only at entry points. The API depends on the `Predictor` protocol;
+`TaxiPredictor` owns the fitted model. Training, serving, tracking and verification
+share the feature schema without changing the reviewed training baseline.

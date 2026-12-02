@@ -116,14 +116,29 @@ You do not need to match this structure exactly, but a project like the followin
 ```text
 .
 ├── .github/workflows/
-├── data/
+├── .dvc/                  # Data-versioning configuration
+├── data/                  # DVC metadata and local training input
 ├── src/
-│   ├── train.py
+│   ├── api.py             # HTTP application
+│   ├── schemas.py         # Request/response contracts
+│   ├── predictor.py       # Model loading and inference
+│   ├── config.py          # Runtime settings
+│   ├── features.py        # Shared feature contract
 │   ├── preprocess.py
-│   └── api.py
-├── monitoring/
+│   ├── train.py
+│   ├── tracking.py
+│   └── check_training.py
+├── tests/
+│   ├── serving/
+│   ├── training/
+│   ├── ci/
+│   ├── security/
+│   └── test_features.py
+├── monitoring/            # Planned taxi monitoring components
 ├── models/
-├── dvc.yaml
+├── docs/
+├── scripts/
+├── .env.example
 ├── .python-version
 ├── pyproject.toml
 ├── uv.lock

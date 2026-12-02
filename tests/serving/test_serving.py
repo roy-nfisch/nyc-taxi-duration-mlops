@@ -9,8 +9,11 @@ import pytest
 from sklearn.pipeline import make_pipeline
 from sklearn.linear_model import LinearRegression
 
-from src.preprocess import FEATURES, TARGET, preprocess
-from src.serving import PredictionRequest, ServingSettings, TaxiPredictor
+from src.features import FEATURES, TARGET
+from src.preprocess import preprocess
+from src.schemas import PredictionRequest
+from src.config import ServingSettings
+from src.predictor import TaxiPredictor
 from src.train import train_model
 
 

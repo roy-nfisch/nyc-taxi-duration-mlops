@@ -11,7 +11,8 @@ import skops.io
 from skops.io.exceptions import UntrustedTypesFoundException
 
 from src.api import create_app
-from src.serving import ServingSettings, TaxiPredictor
+from src.config import ServingSettings
+from src.predictor import TaxiPredictor
 from src.train import train_model
 
 

@@ -25,7 +25,8 @@ from src.config import (
     DEFAULT_EXPERIMENT_NAME,
     TrainingSettings,
 )
-from src.preprocess import FEATURES, TARGET, TaxiPreprocessor
+from src.features import FEATURES, TARGET
+from src.preprocess import TaxiPreprocessor
 
 TEST_SIZE = BASELINE_TEST_SIZE
 RANDOM_STATE = BASELINE_RANDOM_STATE

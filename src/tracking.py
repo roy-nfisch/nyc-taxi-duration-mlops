@@ -14,7 +14,7 @@ from mlflow.exceptions import MlflowException
 from sklearn.pipeline import Pipeline
 
 from src.config import TrainingSettings
-from src.preprocess import FEATURES, TARGET
+from src.features import FEATURES, TARGET
 
 
 class MlflowTracker:

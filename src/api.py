@@ -14,12 +14,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 import uvicorn
 
-from src.serving import PredictionRequest, PredictionResponse, ServingSettings, TaxiPredictor
+from src.schemas import PredictionRequest, PredictionResponse
+from src.config import ServingSettings
+from src.predictor import Predictor, TaxiPredictor
 
 LOGGER = logging.getLogger(__name__)
 
 
-def create_app(settings: ServingSettings | None = None, predictor: TaxiPredictor | None = None) -> FastAPI:
+def create_app(settings: ServingSettings | None = None, predictor: Predictor | None = None) -> FastAPI:
     """Build an isolated app with one predictor loaded during lifespan startup.
 
     Inject settings and/or a predictor for embedding and tests. Default settings
