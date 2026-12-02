@@ -178,3 +178,10 @@ The temporary gateway image-import setting was restored to its original value.
 A direct image-reference replacement passed stop/start with driver overrides
 disabled. Use that route; an archive-imported test VM could not restart after
 the temporary import setting was removed.
+
+
+## Public taxi dataset retrieval
+
+See [taxi dataset retrieval](dataset-retrieval.md) for the exact curl-only
+GET/HEAD rule, checksum verification and tested results. Fresh HTTPS retrieval
+passed; direct DVC/Python and clean CI retrieval remain separate checks.

@@ -127,7 +127,7 @@ This project uses Python 3.13. The command below installs all dependencies and c
 
 ```bash
 cd <repo-name>
-uv sync
+uv sync --locked
 ```
 
 The notebook and `solution/` share this environment. Do not create another environment inside `solution/`.
@@ -139,7 +139,7 @@ The notebook and `solution/` share this environment. Do not create another envir
 Copy the template once:
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
 
 Keep the default local tracking URI for the taxi notebook. The Iris reference solution manages its own tracking store in `solution/mlflow.db`.
@@ -166,39 +166,74 @@ Run the notebook from the project root. Python commands use `uv run`, so the env
 
 ## Taxi training
 
-From the project root, train on the local January 2024 Green Taxi parquet:
+After setup, run training from the project root:
 
 ```sh
-uv sync --locked
 uv run --locked python -m src.train
 ```
 
-The input is `data/green_tripdata_2024-01.parquet`. Supply an existing local
-parquet file with `--data-path` and choose the output with `--model-path`.
-The command saves `models/taxi-duration.skops` and prints row counts and RMSE
-in minutes as JSON. Generated models are ignored by Git. A failed serialization
-keeps the previous model intact.
+Set `TAXI_DATA_PATH` to an existing parquet and `TAXI_MODEL_PATH` to the desired
+skops artifact. Paths and the tracking URI come from configuration. Precedence
+is CLI options, process variables, `.env`, then algorithm defaults. Use
+`--env-file PATH` for a different file and `--help` for CLI options. `.env`
+remains local; credentials belong in the OpenShell provider.
 
-The extracted pipeline preserves the notebook's inclusive duration filter
-(1–60 minutes), distance filter (0.1–100 miles), categorical pickup/drop-off IDs,
-DictVectorizer and LinearRegression. Evaluation uses an 80/20 split with
-`random_state=42`. The notebook remains available for experimentation.
+The command prints JSON metrics and atomically saves the fitted pipeline.
+`MLFLOW_TRACKING_URI` enables logging to `MLFLOW_EXPERIMENT_NAME`; an empty URI
+or `--no-tracking` selects local training. The template includes the reviewed
+split, seed and filter settings so they can be overridden and logged per run.
 
-The extracted command produced RMSE **5.068856934804463 minutes** from 52,386
-filtered trips. Reloaded predictions matched a fresh notebook baseline across
-all 10,478 held-out trips. The difference from the saved baseline of
-5.06884554135173 minutes is about 0.00001139 minutes. Baseline comparisons use
-an absolute tolerance of 0.0001 minutes (0.006 seconds), covering this observed
-numerical difference. Its cause remains unverified.
+The baseline uses completed trips, categorical pickup/drop-off IDs, measured
+distance, DictVectorizer and LinearRegression. Default filters retain durations
+of 1–60 minutes and distances of 0.1–100 miles, with an 80/20 split and seed 42.
+This supports historical replay. RMSE was **approximately 5.069 minutes**, with
+all 10,478 reloaded held-out predictions matching the fresh notebook baseline.
 
-This is historical replay using measured trip distance. DVC data retrieval and
-MLflow tracking for this training entry point are the next project task.
+`TrainingSettings` validates configuration, `TaxiPreprocessor` applies filters,
+and `TaxiTrainer` coordinates the injected dependencies. `MlflowTracker` uses
+MLflow's client to record project-specific provenance, metrics, model artifacts
+and run status. The library functions remain available for explicit callers.
 
-Run the focused regression checks with:
+## Data and experiment tracking
+
+Root-level DVC metadata tracks the taxi parquet. For fresh retrieval, follow
+[the checksum-verified download guide](docs/dataset-retrieval.md). The OpenShell
+rule permits curl access to the exact public file. Direct DVC/Python transport
+and fresh-runner CI retrieval remain to be verified.
+
+For data already available in the local DVC cache:
 
 ```sh
-uv run --locked python -m unittest discover -s tests/training -p 'test_*.py' -v
+export DVC_SITE_CACHE_DIR="$PWD/.dvc/tmp/site-cache"
+uv run --locked dvc status
+uv run --locked dvc checkout data/green_tripdata_2024-01.parquet.dvc
 ```
+
+MLflow records dataset identity, actual training settings, row counts, RMSE and
+a reloadable model. The JSON output includes `run_id` and `model_uri` when
+tracking is enabled. Logging errors mark the run FAILED and propagate after
+the local model has been saved. Inspect the template's local store with:
+
+```sh
+uv run --locked mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+## Tests
+
+Tests use explicit pytest annotations. Registered categories are `unit` and
+`integration`, with `security` and `mlflow` for focused checks. Unknown markers
+fail collection.
+
+```sh
+uv run --locked pytest
+uv run --locked pytest -m unit
+uv run --locked pytest -m integration
+uv run --locked pytest -m security
+uv run --locked pytest -m 'integration and mlflow'
+```
+
+Run helper tests after changing the helper or its tests. For application changes,
+run the relevant training and tracking tests.
 
 ## References & Further Reading
 

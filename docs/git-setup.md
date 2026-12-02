@@ -292,3 +292,20 @@ request under `Agent.md`.
 References: [OpenShell Git guide](https://github.com/roygrssmn/openshell-dev-guide/blob/main/apps/github.md),
 [NVIDIA v0.1.10 tutorial](https://docs.nvidia.com/openshell/v0.1.10/tutorials/github-push-access),
 and [credential binding](https://docs.nvidia.com/openshell/v0.1.10/how-it-works/providers/profiles#understand-static-credential-endpoint-binding).
+
+## Scripted pull requests with GitHub CLI
+
+`gh` is installed at `/sandbox/.local/bin/gh`. OpenShell permits only GET/POST on this repository’s REST `/pulls` collection. The existing Mac-held Git credential is reused through its Authorization placeholder; real tokens are not copied into the VM. The token must also have **Pull requests: Read and write** on GitHub. No merge, update, delete, GraphQL or general API access was added. Profile binary paths apply to all its endpoints, so its existing Git binaries also share this narrow endpoint grant.
+
+Inside the OpenShell checkout:
+
+```sh
+# Read existing PRs before publishing.
+sh scripts/git-with-openshell.sh pr-list --head codex/your-branch --base main
+# Only after the developer explicitly requests this PR and reviews its content:
+sh scripts/git-with-openshell.sh pr-create --head codex/your-branch --base main --title "Reviewed title" --body-file /sandbox/pr-description.md
+```
+
+The wrapper uses `gh api` with REST, not `gh pr create` (which can need GraphQL and additional routes). It ignores local gh accounts, accepts only the OpenShell placeholder, keeps verified TLS, checks for an existing PR, and never automatically repeats an uncertain POST. No `gh auth login` is needed inside the VM. After a rebuild, reinstall the reviewed gh release and retain the profile’s exact binary path.
+
+Acceptance: gh 2.106.0 installed from the official ARM64 release with its published checksum verified. OpenShell applied the scoped profile. The initial GitHub HTTP 403 was resolved after the developer updated the token permission. Scripted PR listing and Git ls-remote both succeeded. Synthetic security checks passed (13 tests and 9 subtests). No PR was created during setup; actual creation remains a separate publication action.

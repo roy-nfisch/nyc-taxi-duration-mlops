@@ -10,8 +10,11 @@ fail() {
 
 [ "$(uname -s)" = Linux ] || fail 'Run this helper inside OpenShell, not on the Mac.'
 case ${1-} in
+  pr-list|pr-create)
+    exec python3 "$(dirname "$0")/github_pr.py" "$@"
+    ;;
   ls-remote|fetch|pull|push) ;;
-  *) fail 'Usage: sh scripts/git-with-openshell.sh {ls-remote|fetch|pull|push} [Git arguments]' ;;
+  *) fail 'Usage: sh scripts/git-with-openshell.sh {ls-remote|fetch|pull|push|pr-list|pr-create} [arguments]' ;;
 esac
 case ${GITHUB_TOKEN-} in
   openshell:resolve:env:?*) ;;
