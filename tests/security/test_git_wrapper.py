@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "git-with-openshell.sh"
@@ -54,6 +56,8 @@ class GitWrapperTests(unittest.TestCase):
             capture_output=True, text=True, timeout=10,
         )
 
+    @pytest.mark.integration
+    @pytest.mark.security
     def test_missing_raw_and_empty_placeholders_never_invoke_git(self):
         for token in (None, "synthetic-raw-token", "openshell:resolve:env:"):
             with self.subTest(token=token):
@@ -67,6 +71,8 @@ class GitWrapperTests(unittest.TestCase):
                 if token:
                     self.assertNotIn(token, result.stderr)
 
+    @pytest.mark.integration
+    @pytest.mark.security
     def test_scoped_auth_tls_ca_traces_and_argument_boundaries(self):
         result = self.run_wrapper("push", "--push-option=review note", "origin", "feature/name:refs/heads/review")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -88,6 +94,8 @@ class GitWrapperTests(unittest.TestCase):
         for key in (*TRACES, "GIT_SSL_NO_VERIFY"):
             self.assertNotIn(key, env)
 
+    @pytest.mark.integration
+    @pytest.mark.security
     def test_mac_and_unsupported_commands_are_rejected(self):
         self.set_os("Darwin")
         result = self.run_wrapper("fetch", "origin")
@@ -100,6 +108,8 @@ class GitWrapperTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
 
+    @pytest.mark.integration
+    @pytest.mark.security
     def test_encoding_failure_never_invokes_git(self):
         fake_base64 = self.bin / "base64"
         fake_base64.write_text("#!/bin/sh\nexit 9\n")
@@ -108,10 +118,14 @@ class GitWrapperTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
 
+    @pytest.mark.integration
+    @pytest.mark.security
     def test_git_failure_is_preserved(self):
         self.env["FAKE_GIT_EXIT"] = "17"
         self.assertEqual(self.run_wrapper("fetch", "origin").returncode, 17)
 
+    @pytest.mark.integration
+    @pytest.mark.security
     def test_unsafe_tls_override_never_invokes_git(self):
         for value in ("1", "true", "yes"):
             with self.subTest(value=value):

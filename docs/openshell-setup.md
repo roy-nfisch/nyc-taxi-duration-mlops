@@ -95,6 +95,13 @@ The helper successfully fetched and pushed the setup branch. The branch
 histories were reconciled, and the helper, tests and `Agent.md` were published
 to PR #2 through the script.
 
+The developer enabled repository-content writes, PR creation and workflow-file
+updates on the Mac-held token. These operations succeeded through the script,
+including publication of the taxi CI workflow. See
+[recorded token capabilities](git-setup.md#permissions-enabled-for-this-project).
+The script does not yet support reading Actions results; token permission and
+OpenShell API rules are separate requirements.
+
 The provider design keeps the real GitHub token in the trusted Mac's OpenShell
 credential store and supplies a placeholder to the workload. The successful
 push verifies write access for the exercised repository and branch. It does
