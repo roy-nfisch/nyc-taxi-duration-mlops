@@ -15,8 +15,8 @@ minutes. The example uses zones 42 and 43 and a distance of 2.5 miles.
 The page calls the same `POST /predict` endpoint as curl. It uses the loaded
 model and existing metrics/recording; it does not train or load another model.
 Input checks, API errors and a 15-second request timeout appear in the page.
-The displayed result is rounded to two decimal places; the API retains the raw
-value, including negative estimates for inputs outside the training distribution.
+The page displays positive estimates rounded to two decimal places. It shows
+the API error message when the model cannot produce a positive duration.
 
 Static HTML, CSS and JavaScript live under `src/fastapi/static/`; `ui.py` handles
 page delivery. No additional frontend framework, CDN or service is required.
@@ -61,9 +61,15 @@ positive finite JSON number in miles. Strings, booleans, missing fields and
 unknown fields return HTTP 422. IDs become strings before calling the fitted
 vectorizer, matching the training representation.
 
-The endpoint returns the raw linear-regression estimate without clipping or
-refitting. Training filters are not inference constraints: inputs outside the
-training distribution can extrapolate, including negative duration estimates.
+The endpoint returns a positive estimate unchanged. The model can extrapolate
+when a trip falls outside its training data. For estimates of zero or less,
+the endpoint returns HTTP 422 with a distinct error code and records the
+request in HTTP metrics without adding a prediction record.
+
+```json
+{"detail":{"code":"nonpositive_duration","message":"The model could not estimate a positive duration for this trip."}}
+```
+
 Prediction failures or non-finite model outputs return a generic HTTP 500 JSON
 error; internal details remain in server logs.
 

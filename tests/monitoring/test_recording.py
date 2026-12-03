@@ -194,3 +194,36 @@ def test_failed_prediction_is_not_persisted(tmp_path):
             "taxi_prediction_recording_failures_total 0.0"
             in client.get("/metrics").text
         )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("estimate", [-5.23, 0.0])
+def test_nonpositive_estimate_returns_json_error_without_recording(tmp_path, estimate):
+    """Reject impossible estimates, count the HTTP error and leave prediction storage empty."""
+
+    class NonpositivePredictor:
+        model_sha256 = "a" * 64
+
+        def predict(self, request):
+            return estimate
+
+    store = PredictionStore(tmp_path / "records.db", 5)
+    batch = str(uuid4())
+    with TestClient(
+        create_app(predictor=NonpositivePredictor(), recorder=store)
+    ) as client:
+        response = client.post("/predict", json=TRIP, headers={"X-Replay-ID": batch})
+        assert response.status_code == 422
+        assert response.json() == {
+            "detail": {
+                "code": "nonpositive_duration",
+                "message": "The model could not estimate a positive duration for this trip.",
+            }
+        }
+        assert store.read_batch(batch).empty
+        metrics = client.get("/metrics").text
+        assert (
+            'taxi_http_requests_total{method="POST",route="/predict",status="422"} 1.0'
+            in metrics
+        )
+        assert "taxi_prediction_recording_failures_total 0.0" in metrics

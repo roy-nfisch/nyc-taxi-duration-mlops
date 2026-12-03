@@ -46,15 +46,20 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify(trip),
       signal: controller.signal,
     });
+    if (response.status === 422) {
+      const problem = await response.json().catch(() => null);
+      const detail = problem?.detail;
+      throw new Error(detail?.code === "nonpositive_duration" && typeof detail.message === "string"
+        ? detail.message
+        : "The API rejected these trip details. Check the values and try again.");
+    }
     if (!response.ok) {
-      throw new Error(response.status === 422
-        ? "The API rejected these trip details. Check the values and try again."
-        : "Prediction is unavailable. Please try again later.");
+      throw new Error("Prediction is unavailable. Please try again later.");
     }
     const result = await response.json();
     if (result === null || typeof result !== "object"
-        || typeof result.predicted_duration_minutes !== "number"
-        || !Number.isFinite(result.predicted_duration_minutes)) {
+        || !Number.isFinite(result.predicted_duration_minutes)
+        || result.predicted_duration_minutes <= 0) {
       throw new Error("The API returned an invalid prediction.");
     }
     prediction.textContent = new Intl.NumberFormat(undefined, {

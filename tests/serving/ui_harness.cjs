@@ -22,8 +22,22 @@ const context = {document: {getElementById: (id) => elements[id]},
       trip: JSON.parse(request.body), busy: elements.submit.disabled});
     if (mode === "real") return fetch(new URL(url, process.argv[3] + "/"), request);
     if (mode === "network") throw new TypeError("Network unavailable");
+    if (mode === "nonpositive-duration") {
+      return {ok: false, status: 422, async json() {
+        return {detail: {code: "nonpositive_duration",
+          message: "The model could not estimate a positive duration for this trip."}};
+      }};
+    }
+    if (mode === "invalid-trip-response") {
+      return {ok: false, status: 422, async json() {
+        return {detail: [{msg: "PRIVATE_CANARY"}]};
+      }};
+    }
     return {ok: mode !== "server-error", status: mode === "server-error" ? 500 : 200,
-      async json() { return {predicted_duration_minutes: mode === "malformed" ? "PRIVATE_CANARY" : 12.5}; }};
+      async json() {
+        const predictions = { malformed: "PRIVATE_CANARY", negative: -5.23, zero: 0 };
+        return { predicted_duration_minutes: predictions[mode] ?? 12.5 };
+      }};
   }};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync("src/fastapi/static/prediction.js", "utf8"), context);

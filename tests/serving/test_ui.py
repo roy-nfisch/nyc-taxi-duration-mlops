@@ -72,7 +72,18 @@ def test_ui_does_not_expose_files_outside_packaged_assets(tmp_path):
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "mode",
-    ["success", "changed-zones", "invalid", "server-error", "network", "malformed"],
+    [
+        "success",
+        "changed-zones",
+        "invalid",
+        "server-error",
+        "network",
+        "malformed",
+        "negative",
+        "zero",
+        "nonpositive-duration",
+        "invalid-trip-response",
+    ],
 )
 def test_prediction_form_request_and_feedback(mode):
     """Exercise the shipped JavaScript with a DOM harness and an observable network boundary."""
@@ -117,6 +128,10 @@ def test_prediction_form_request_and_feedback(mode):
             "server-error": "Prediction is unavailable. Please try again later.",
             "network": "Cannot reach the prediction service. Check the connection and try again.",
             "malformed": "The API returned an invalid prediction.",
+            "negative": "The API returned an invalid prediction.",
+            "zero": "The API returned an invalid prediction.",
+            "nonpositive-duration": "The model could not estimate a positive duration for this trip.",
+            "invalid-trip-response": "The API rejected these trip details. Check the values and try again.",
         }
         assert output["error"] == expected_errors[mode]
         assert "PRIVATE_CANARY" not in output["error"]

@@ -90,12 +90,20 @@ def create_app(settings: ServingSettings | None = None, predictor: Predictor | N
     @app.post('/predict', response_model=PredictionResponse)
     def predict(trip: PredictionRequest, request: Request,
                 batch_id: UUID | None = Header(default=None, alias='X-Replay-ID')) -> PredictionResponse:
-        """Estimate duration for a completed trip; validation errors return 422."""
+        """Estimate duration; invalid trip inputs and nonpositive estimates return 422."""
         try:
             result = PredictionResponse(predicted_duration_minutes=request.app.state.predictor.predict(trip))
         except Exception:
             LOGGER.exception('Taxi prediction failed')
             raise HTTPException(status_code=500, detail='Prediction failed.') from None
+        if result.predicted_duration_minutes <= 0:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    'code': 'nonpositive_duration',
+                    'message': 'The model could not estimate a positive duration for this trip.',
+                },
+            )
         if request.app.state.recorder is not None:
             try:
                 request.app.state.recorder.append(trip, result.predicted_duration_minutes,
