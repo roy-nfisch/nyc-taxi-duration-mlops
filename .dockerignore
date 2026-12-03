@@ -20,3 +20,9 @@ solution/mlruns/
 solution/*.db*
 solution/monitoring/requests.csv
 solution/monitoring/reports/
+
+# Taxi runtime outputs and local audits
+models/
+monitoring/output/
+audit/
+.env.*

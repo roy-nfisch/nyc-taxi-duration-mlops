@@ -124,6 +124,9 @@ You do not need to match this structure exactly, but a project like the followin
 │   │   ├── __main__.py
 │   │   ├── app.py
 │   │   └── schemas.py
+│   ├── startup/           # Local stack startup and readiness
+│   │   ├── __init__.py
+│   │   └── monitoring.py
 │   ├── monitoring/        # Monitoring workflows and infrastructure adapters
 │   │   ├── __init__.py
 │   │   ├── cli.py
@@ -147,6 +150,8 @@ You do not need to match this structure exactly, but a project like the followin
 │   ├── security/
 │   └── test_features.py
 ├── monitoring/            # Taxi Prometheus/Grafana configuration; outputs ignored
+├── Dockerfile
+├── docker-compose.yaml
 ├── models/
 ├── docs/
 ├── scripts/

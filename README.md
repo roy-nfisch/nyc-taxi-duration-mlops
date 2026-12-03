@@ -51,6 +51,9 @@ and tracking files stay local; DVC metadata is version-controlled.
 ├── docs/                  # API, CI, retrieval and OpenShell guides
 ├── models/                # Generated model artifacts, ignored
 ├── monitoring/            # Taxi Prometheus/Grafana configuration; outputs ignored
+├── Dockerfile
+├── Dockerfile.dockerignore
+├── docker-compose.yaml
 ├── scripts/               # CI orchestration and OpenShell Git/PR helpers
 ├── src/
 │   ├── __init__.py
@@ -59,6 +62,9 @@ and tracking files stay local; DVC metadata is version-controlled.
 │   │   ├── __main__.py
 │   │   ├── app.py
 │   │   └── schemas.py
+│   ├── startup/           # Local stack startup and readiness
+│   │   ├── __init__.py
+│   │   └── monitoring.py
 │   ├── monitoring/        # Monitoring workflows and infrastructure adapters
 │   │   ├── __init__.py
 │   │   ├── cli.py
