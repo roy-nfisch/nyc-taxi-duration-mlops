@@ -64,7 +64,7 @@ and tracking files stay local; DVC metadata is version-controlled.
 │   │   ├── schemas.py
 │   │   ├── ui.py           # Browser prediction form
 │   │   └── static/         # HTML, CSS and JavaScript assets
-│   ├── startup/           # Local stack startup and readiness
+│   ├── bootstrap/         # Local stack bootstrap and readiness
 │   │   ├── __init__.py
 │   │   └── monitoring.py
 │   ├── monitoring/        # Monitoring workflows and infrastructure adapters

@@ -26,7 +26,7 @@ Then open:
 | Evidently | <http://localhost:8081> | Generated input/prediction quality and drift report |
 
 Compose starts the API, Prometheus and Grafana, then prepares the demonstration automatically.
-The startup process sends a small warm-up batch, waits for actual Prometheus samples, sends
+The bootstrap service sends a small warm-up batch, waits for actual Prometheus samples, sends
 `TAXI_REPLAY_ROWS` requests and checks their predictions and stored records. It
 waits for the counters to be scraped, requires zero recording failures and the provisioned Grafana dashboard, generates
 Evidently HTML/JSON, and serves the HTML at the report site. Its health check
@@ -35,14 +35,17 @@ before and after the batch. The report uses only the completed main batch.
 
 The cloned repository must contain the current source, the saved model at
 `models/taxi-duration.skops` and the dataset at
-`data/green_tripdata_2024-01.parquet` (or paths configured in `.env`). Startup
+`data/green_tripdata_2024-01.parquet` (or paths configured in `.env`). The bootstrap service
 does not download data or retrain. `--remove-orphans` removes containers from
-previous Compose service names, including the former `demo` service.
+previous Compose service names, including the former `startup` and `demo` services.
 The tracked `.env.example` supplies non-secret defaults; an optional `.env`
 overrides them. Use plain, unquoted values in these Compose env files; raw mode
 preserves dollar signs. A recent Docker Desktop/Compose with raw env-file support
 is required. API/Prometheus/Grafana/report host ports default to
-8000/9090/3000/8081. Images keep explicit stable version pins.
+8000/9090/3000/8081. Use `TAXI_BOOTSTRAP_TIMEOUT_SECONDS` and
+`TAXI_BOOTSTRAP_GRACE_PERIOD` to override the bootstrap wait and health-check
+grace periods. Compose still accepts the previous `TAXI_STARTUP_*` names as
+fallbacks. Images keep explicit stable version pins.
 
 Generated prediction records and reports are shared through a Docker named
 volume. The image prepares ownership for its non-root user, so no host directory
@@ -53,7 +56,7 @@ Keep the stack local.
 For a fresh automatic run, recreate the containers:
 
 ```sh
-docker compose up --build --force-recreate --wait
+docker compose up --build --force-recreate --remove-orphans --wait
 ```
 
 Stop while preserving generated data:
@@ -64,11 +67,11 @@ docker compose down
 
 ## Optional diagnostics and manual replay
 
-If startup fails, inspect the service and startup logs:
+If the bootstrap fails, inspect the service logs:
 
 ```sh
 docker compose ps -a
-docker compose logs --tail=100 api startup prometheus grafana
+docker compose logs --tail=100 api bootstrap prometheus grafana
 ```
 
 The individual commands remain available for development, but are not needed to
@@ -81,7 +84,7 @@ docker compose exec -T api \
   uv run --no-sync python -m src.monitoring.cli report --env-file /dev/null
 ```
 
-The report site serves the report generated at startup. Recreating the startup service
+The report site serves the report generated during bootstrap. Recreating the bootstrap service
 refreshes it. Reports compare disjoint reference/replay partitions within the
 configured filters and split; fit-time provenance for an existing artifact is not
 asserted. Changed data, model, selection or stored rows fail verification.
@@ -126,9 +129,9 @@ src/
 │   └── schemas.py         # HTTP contracts reused by the replay client
 ├── config.py              # Validated settings and one-snapshot boundary loading
 ├── predictor.py           # Shared model loading and inference
-├── startup/
+├── bootstrap/
 │   ├── __init__.py
-│   └── monitoring.py      # Stack startup, sample traffic, readiness and report site
+│   └── monitoring.py      # Stack bootstrap, sample traffic, readiness and report site
 └── monitoring/
     ├── __init__.py        # No eager imports
     ├── cli.py             # replay/report subcommands
@@ -148,7 +151,7 @@ monitoring/
 └── output/                # Ignored database, replay manifest and reports
 tests/monitoring/
 ├── conftest.py             # Small artifacts, boundary fixtures and real HTTP server
-├── test_startup.py         # Startup orchestration and report exposure
+├── test_bootstrap.py       # Bootstrap orchestration and report exposure
 ├── test_config.py          # Validation and coherent configuration snapshot
 ├── test_data.py            # Disjoint cohorts, batch guards and atomic evidence
 ├── test_metrics.py         # Counts, latency, failures and scrape exclusion

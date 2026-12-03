@@ -19,8 +19,8 @@ from src.monitoring.replay import replay
 from src.monitoring.reporting import generate_report
 
 
-class StartupSettings(BaseModel):
-    """Explicit startup endpoint, readiness deadline and report listener settings."""
+class BootstrapSettings(BaseModel):
+    """Explicit bootstrap endpoint, readiness deadline and report listener settings."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     grafana_url: AnyHttpUrl
@@ -62,7 +62,7 @@ def wait_for_value(
 def populate(
     training: TrainingSettings,
     monitoring: MonitoringSettings,
-    settings: StartupSettings,
+    settings: BootstrapSettings,
 ) -> dict:
     """Warm up metrics, verify sampled replay traffic, then generate an actual report.
 
@@ -168,12 +168,12 @@ def main() -> None:
     """Load process settings, populate once and keep the report available in the browser."""
     values = load_environment(None)
     training, monitoring = load_replay_settings(None, values)
-    settings = StartupSettings(
+    settings = BootstrapSettings(
         grafana_url=values["TAXI_GRAFANA_URL"],
         prometheus_url=values["TAXI_PROMETHEUS_URL"],
         host=values["TAXI_REPORT_HOST"],
         port=values["TAXI_REPORT_PORT"],
-        timeout_seconds=values["TAXI_STARTUP_TIMEOUT_SECONDS"],
+        timeout_seconds=values["TAXI_BOOTSTRAP_TIMEOUT_SECONDS"],
     )
     summary = populate(training, monitoring, settings)
     print(json.dumps(summary), flush=True)

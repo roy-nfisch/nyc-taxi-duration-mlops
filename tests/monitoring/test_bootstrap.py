@@ -1,4 +1,4 @@
-"""Verify automatic startup orchestration, readiness failures and report exposure."""
+"""Verify automatic bootstrap orchestration, readiness failures and report exposure."""
 
 import threading
 from unittest.mock import patch
@@ -6,8 +6,8 @@ from unittest.mock import patch
 import pytest
 import requests
 
-from src.startup.monitoring import (
-    StartupSettings,
+from src.bootstrap.monitoring import (
+    BootstrapSettings,
     populate,
     report_server,
     wait_for_value,
@@ -16,7 +16,7 @@ from src.startup.monitoring import (
 
 @pytest.mark.unit
 def test_readiness_failure_does_not_count_as_success():
-    """Reject absent or unhealthy scrape evidence instead of declaring startup ready."""
+    """Reject absent or unhealthy scrape evidence instead of declaring bootstrap ready."""
     with pytest.raises(TimeoutError):
         wait_for_value(lambda: 0, lambda value: value == 1, 0)
     with pytest.raises(TimeoutError):
@@ -26,10 +26,10 @@ def test_readiness_failure_does_not_count_as_success():
 
 
 @pytest.mark.integration
-def test_startup_waits_for_collected_traffic_before_generating_report(monitoring_run):
+def test_bootstrap_waits_for_collected_traffic_before_generating_report(monitoring_run):
     """Ignore previous-process metrics and require sampled batches/dashboard before generating reports."""
     training, monitoring = monitoring_run
-    settings = StartupSettings(
+    settings = BootstrapSettings(
         prometheus_url="http://prometheus:9090",
         grafana_url="http://grafana:3000",
         host="localhost",
@@ -69,10 +69,10 @@ def test_startup_waits_for_collected_traffic_before_generating_report(monitoring
         events.append(("replay", replay_settings.replay_rows))
 
     with (
-        patch("src.startup.monitoring.requests.Session.get", side_effect=get),
-        patch("src.startup.monitoring.replay", side_effect=send),
+        patch("src.bootstrap.monitoring.requests.Session.get", side_effect=get),
+        patch("src.bootstrap.monitoring.replay", side_effect=send),
         patch(
-            "src.startup.monitoring.generate_report",
+            "src.bootstrap.monitoring.generate_report",
             side_effect=lambda *args: events.append(("report",)),
         ),
     ):

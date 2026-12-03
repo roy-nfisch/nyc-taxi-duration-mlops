@@ -126,7 +126,7 @@ You do not need to match this structure exactly, but a project like the followin
 │   │   ├── schemas.py
 │   │   ├── ui.py           # Browser prediction form
 │   │   └── static/         # HTML, CSS and JavaScript assets
-│   ├── startup/           # Local stack startup and readiness
+│   ├── bootstrap/         # Local stack bootstrap and readiness
 │   │   ├── __init__.py
 │   │   └── monitoring.py
 │   ├── monitoring/        # Monitoring workflows and infrastructure adapters
