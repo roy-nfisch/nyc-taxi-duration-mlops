@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from mlflow import MlflowClient
 import mlflow.sklearn
@@ -19,7 +19,7 @@ from pandas.testing import assert_frame_equal
 from sklearn.model_selection import train_test_split
 
 from src.preprocess import FEATURES, TARGET, preprocess
-from src.train import RANDOM_STATE, TEST_SIZE, evaluate_model, train
+from src.train import RANDOM_STATE, TEST_SIZE, evaluate_model, main, train
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -148,6 +148,27 @@ class TrainingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "different path"):
                 train(data_path, data_path)
             self.assertEqual(data_path.read_bytes(), before)
+
+
+@pytest.mark.integration
+def test_command_keeps_library_diagnostics_out_of_json_stdout(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(sys, "argv", [
+        "train", "--env-file", str(tmp_path / "missing.env"), "--no-tracking",
+        "--data-path", str(tmp_path / "trips.parquet"),
+        "--model-path", str(tmp_path / "model.skops"),
+    ])
+    result = Mock()
+    result.to_dict.return_value = {"rmse_minutes": 1.0}
+
+    def run():
+        print("MLflow run diagnostics")
+        return result
+
+    with patch("src.train.TaxiTrainer.run", side_effect=run):
+        main()
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {"rmse_minutes": 1.0}
+    assert "MLflow run diagnostics" in captured.err
 
 
 if __name__ == "__main__":
