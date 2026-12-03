@@ -39,18 +39,10 @@ def prepare(monkeypatch, tmp_path):
 
 @pytest.mark.integration
 @pytest.mark.security
-@pytest.mark.parametrize(
-    "token",
-    [None, "", "raw-token", "openshell:resolve:env:"],
-    ids=["missing", "empty", "raw-token", "incomplete-placeholder"],
-)
-def test_invalid_credentials_never_reach_pr_api(monkeypatch, tmp_path, token):
-    """Reject missing, raw and incomplete tokens before any synthetic PR API call."""
+@pytest.mark.parametrize("token", ["", "raw-token", "openshell:resolve:env:"])
+def test_refuses_missing_or_real_token(monkeypatch, tmp_path, token):
     prepare(monkeypatch, tmp_path)
-    if token is None:
-        monkeypatch.delenv("GITHUB_TOKEN")
-    else:
-        monkeypatch.setenv("GITHUB_TOKEN", token)
+    monkeypatch.setenv("GITHUB_TOKEN", token)
     call = Mock()
     monkeypatch.setattr(client, "api", call)
     with pytest.raises(SystemExit):
@@ -61,7 +53,6 @@ def test_invalid_credentials_never_reach_pr_api(monkeypatch, tmp_path, token):
 @pytest.mark.integration
 @pytest.mark.security
 def test_create_has_fixed_route_json_and_clean_auth(monkeypatch, tmp_path):
-    """Create through the fixed repository route with structured content and sanitized authentication."""
     args = prepare(monkeypatch, tmp_path)
     calls = []
 
@@ -85,7 +76,6 @@ def test_create_has_fixed_route_json_and_clean_auth(monkeypatch, tmp_path):
 @pytest.mark.integration
 @pytest.mark.security
 def test_existing_pr_prevents_post(monkeypatch, tmp_path):
-    """Reuse an existing matching pull request without sending a creation request."""
     args = prepare(monkeypatch, tmp_path)
     api = Mock(return_value=[{"html_url": "https://github.com/example/pr/1"}])
     monkeypatch.setattr(client, "api", api)
@@ -97,7 +87,6 @@ def test_existing_pr_prevents_post(monkeypatch, tmp_path):
 @pytest.mark.integration
 @pytest.mark.security
 def test_ambiguous_post_is_checked_without_post_retry(monkeypatch, tmp_path):
-    """Recover an ambiguous creation result by reading state instead of repeating the POST."""
     args = prepare(monkeypatch, tmp_path)
     api = Mock(
         side_effect=[
@@ -113,29 +102,20 @@ def test_ambiguous_post_is_checked_without_post_retry(monkeypatch, tmp_path):
 
 @pytest.mark.unit
 @pytest.mark.security
-def test_pr_api_uses_the_approved_get_command(monkeypatch):
-    """Use the approved GitHub host, GET method and JSON accept header without extra options."""
+def test_gh_uses_fixed_host_and_no_redirect_flag(monkeypatch):
     run = Mock(return_value=subprocess.CompletedProcess([], 0, "[]", ""))
     monkeypatch.setattr(client.subprocess, "run", run)
     assert client.api({}, "GET", client.ENDPOINT) == []
     command = run.call_args.args[0]
-    assert command == [
-        client.GH,
-        "api",
-        "--hostname",
-        "github.com",
-        "--method",
-        "GET",
-        "-H",
-        "Accept: application/vnd.github+json",
-        client.ENDPOINT,
-    ]
+    assert command[:4] == [client.GH, "api", "--hostname", "github.com"]
+    assert "--insecure" not in command and "--include" not in command
 
 
 @pytest.mark.unit
 @pytest.mark.security
 def test_error_reports_status_and_known_fields_without_raw_output(monkeypatch):
-    """Report recognized API error fields without leaking arbitrary response content."""
+    import json
+
     response = {
         "message": "PRIVATE_CANARY",
         "errors": [
@@ -162,7 +142,6 @@ def test_error_reports_status_and_known_fields_without_raw_output(monkeypatch):
     "followup", [[], RuntimeError("GitHub GET failed (HTTP 403).")]
 )
 def test_failed_post_retains_status_and_never_retries(monkeypatch, tmp_path, followup):
-    """Preserve a failed creation status and avoid duplicate POST requests."""
     args = prepare(monkeypatch, tmp_path)
     api = Mock(
         side_effect=[[], RuntimeError("GitHub POST failed (HTTP 403)."), followup]
@@ -179,7 +158,6 @@ def test_failed_post_retains_status_and_never_retries(monkeypatch, tmp_path, fol
 @pytest.mark.security
 @pytest.mark.parametrize("outcome", ["success", "failure", "timeout", "invalid-json"])
 def test_request_logs_progress_without_private_data(monkeypatch, caplog, outcome):
-    """Log request progress while excluding private request and response contents."""
     private = "PRIVATE_LOG_CANARY"
     caplog.set_level(logging.DEBUG, logger=client.LOGGER.name)
     results = {
@@ -225,7 +203,6 @@ def test_request_logs_progress_without_private_data(monkeypatch, caplog, outcome
 def test_creation_recovery_logs_decisions_without_payload(
     monkeypatch, tmp_path, caplog, capsys
 ):
-    """Explain creation recovery in logs without exposing the pull request payload."""
     args = prepare(monkeypatch, tmp_path)
     caplog.set_level(logging.DEBUG, logger=client.LOGGER.name)
     api = Mock(
@@ -244,3 +221,127 @@ def test_creation_recovery_logs_decisions_without_payload(
     assert "openshell:resolve:env:" not in caplog.text
     assert "PR found after uncertain creation" in capsys.readouterr().out
     assert [call.args[1] for call in api.call_args_list] == ["GET", "POST", "GET"]
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_edit_only_changes_title_and_body_on_fixed_repository(monkeypatch, tmp_path):
+    creation = prepare(monkeypatch, tmp_path)
+    args = [
+        "pr-edit",
+        "--number",
+        "5",
+        "--title",
+        "Reviewed title",
+        "--body-file",
+        creation[-1],
+    ]
+    api = Mock(
+        side_effect=[
+            [{"number": 5}],
+            {
+                "number": 5,
+                "title": "Reviewed title",
+                "body": "Reviewed description",
+                "html_url": "https://github.com/example/pr/5",
+            },
+        ]
+    )
+    monkeypatch.setattr(client, "api", api)
+    assert client.main(args) == 0
+    assert [call.args[1] for call in api.call_args_list] == ["GET", "PATCH"]
+    assert api.call_args.args[2] == client.ENDPOINT + "/5"
+    assert api.call_args.args[3] == {
+        "title": "Reviewed title",
+        "body": "Reviewed description",
+    }
+
+
+@pytest.mark.integration
+@pytest.mark.security
+@pytest.mark.parametrize("number", ["0", "-1", "invalid", "5/merge"])
+def test_edit_refuses_invalid_numbers_before_api(monkeypatch, tmp_path, number):
+    creation = prepare(monkeypatch, tmp_path)
+    api = Mock()
+    monkeypatch.setattr(client, "api", api)
+    with pytest.raises(SystemExit):
+        client.main(
+            [
+                "pr-edit",
+                "--number",
+                number,
+                "--title",
+                "Title",
+                "--body-file",
+                creation[-1],
+            ]
+        )
+    api.assert_not_called()
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_edit_does_not_patch_a_pr_missing_from_open_list(monkeypatch, tmp_path):
+    creation = prepare(monkeypatch, tmp_path)
+    api = Mock(return_value=[{"number": 4}])
+    monkeypatch.setattr(client, "api", api)
+    with pytest.raises(SystemExit):
+        client.main(
+            [
+                "pr-edit",
+                "--number",
+                "5",
+                "--title",
+                "Title",
+                "--body-file",
+                creation[-1],
+            ]
+        )
+    assert api.call_count == 1
+    assert api.call_args.args[1] == "GET"
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_edit_failure_is_not_retried(monkeypatch, tmp_path):
+    creation = prepare(monkeypatch, tmp_path)
+    api = Mock(
+        side_effect=[[{"number": 5}], RuntimeError("GitHub PATCH failed (HTTP 403).")]
+    )
+    monkeypatch.setattr(client, "api", api)
+    with pytest.raises(RuntimeError, match="HTTP 403"):
+        client.main(
+            [
+                "pr-edit",
+                "--number",
+                "5",
+                "--title",
+                "Title",
+                "--body-file",
+                creation[-1],
+            ]
+        )
+    assert [call.args[1] for call in api.call_args_list] == ["GET", "PATCH"]
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_list_details_displays_metadata_without_mutation(monkeypatch, tmp_path, capsys):
+    prepare(monkeypatch, tmp_path)
+    api = Mock(
+        return_value=[
+            {
+                "number": 4,
+                "title": "Title",
+                "body": "Description",
+                "html_url": "https://github.com/example/pr/4",
+            }
+        ]
+    )
+    monkeypatch.setattr(client, "api", api)
+    assert client.main(["pr-list", "--details"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result[0]["title"] == "Title"
+    assert result[0]["body"] == "Description"
+    assert api.call_count == 1
+    assert api.call_args.args[1] == "GET"

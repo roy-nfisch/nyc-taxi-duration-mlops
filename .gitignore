@@ -177,7 +177,9 @@ cython_debug/
 /Agent.md
 /audit
 
-# Generated taxi training artifacts
+# Generated DVC cache/state and fitted models; keep metadata versionable.
+/.dvc/cache/
+/.dvc/tmp/
 /models/*.skops
 
 # Generated monitoring records, replay evidence and reports
