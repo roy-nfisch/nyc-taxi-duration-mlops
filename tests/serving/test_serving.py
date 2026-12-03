@@ -11,7 +11,7 @@ from sklearn.linear_model import LinearRegression
 
 from src.features import FEATURES, TARGET
 from src.preprocess import preprocess
-from src.schemas import PredictionRequest
+from src.fastapi.schemas import PredictionRequest
 from src.config import ServingSettings
 from src.predictor import TaxiPredictor
 from src.train import train_model

@@ -1,20 +1,17 @@
 """Serve the trained taxi duration pipeline for historical replay.
 
 Measured trip distance is observed after the trip, not available at pickup.
-Launch with `uv run --locked python -m src.api --env-file .env`.
+Launch with `uv run --locked python -m src.fastapi --env-file .env`.
 """
 
-import argparse
 from contextlib import asynccontextmanager
 import logging
-from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-import uvicorn
 
-from src.schemas import PredictionRequest, PredictionResponse
+from src.fastapi.schemas import PredictionRequest, PredictionResponse
 from src.config import ServingSettings
 from src.predictor import Predictor, TaxiPredictor
 
@@ -66,19 +63,3 @@ def create_app(settings: ServingSettings | None = None, predictor: Predictor | N
             raise HTTPException(status_code=500, detail='Prediction failed.') from None
 
     return app
-
-
-def main() -> None:
-    """Read deployment settings from dotenv/process variables and start Uvicorn."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--env-file', type=Path, default=Path('.env'), help='Literal dotenv settings file')
-    args = parser.parse_args()
-    try:
-        settings = ServingSettings.from_environment(env_file=args.env_file)
-    except ValueError as error:
-        parser.error(str(error))
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
-
-
-if __name__ == '__main__':
-    main()

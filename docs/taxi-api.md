@@ -17,7 +17,7 @@ TAXI_API_PORT=8000
 ```
 
 ```sh
-uv run --locked python -m src.api --env-file .env
+uv run --locked python -m src.fastapi --env-file .env
 ```
 
 Process variables override literal dotenv values. Relative paths use the process
@@ -78,8 +78,11 @@ Monitoring the prediction flow follows separately.
 
 ```text
 src/
-├── api.py             # FastAPI routes, lifespan and launcher
-├── schemas.py         # Pydantic request/response contracts
+├── fastapi/           # HTTP transport and launcher
+│   ├── __init__.py
+│   ├── __main__.py
+│   ├── app.py
+│   └── schemas.py
 ├── predictor.py       # Predictor protocol, artifact validation and inference
 ├── config.py          # Training/serving settings and shared dotenv loader
 ├── features.py        # Shared columns, inference encoding and feature checks

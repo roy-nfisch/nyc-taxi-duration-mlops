@@ -12,7 +12,7 @@ from sklearn.utils.validation import check_is_fitted
 import skops.io
 
 from src.features import DISTANCE_COLUMN, LOCATION_COLUMNS, is_supported_feature
-from src.schemas import PredictionRequest
+from src.fastapi.schemas import PredictionRequest
 
 
 class Predictor(Protocol):

@@ -10,7 +10,7 @@ import pytest
 import skops.io
 from skops.io.exceptions import UntrustedTypesFoundException
 
-from src.api import create_app
+from src.fastapi.app import create_app
 from src.config import ServingSettings
 from src.predictor import TaxiPredictor
 from src.train import train_model
@@ -31,7 +31,7 @@ def test_model_loads_once_and_predictions_match_saved_pipeline(fitted_artifact):
     settings,model=fitted_artifact
     app=create_app(settings)
     payload={'PULocationID':42,'DOLocationID':43,'trip_distance':2.5}
-    with patch('src.api.TaxiPredictor.from_artifact',wraps=TaxiPredictor.from_artifact) as loader:
+    with patch('src.fastapi.app.TaxiPredictor.from_artifact',wraps=TaxiPredictor.from_artifact) as loader:
         with TestClient(app) as client:
             assert client.get('/health').json() == {'status':'ready'}
             for _ in range(2):
