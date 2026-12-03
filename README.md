@@ -34,6 +34,8 @@ The model uses distance measured after the trip. This is **historical replay**,
 not an estimate made at pickup. Held-out RMSE was approximately **5.069 minutes**.
 Matching saved-model predictions verifies a handoff, not general model quality.
 
+[View the CI results and monitoring screenshots](docs/demo-evidence.md).
+
 ## Run locally
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.12 or
