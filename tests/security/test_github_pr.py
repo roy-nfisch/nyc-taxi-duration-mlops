@@ -1,5 +1,6 @@
 """Synthetic PR-client checks: no GitHub request or real credential is used."""
 import importlib.util
+import json
 import logging
 from pathlib import Path
 import subprocess
@@ -166,3 +167,69 @@ def test_creation_recovery_logs_decisions_without_payload(monkeypatch, tmp_path,
     assert 'openshell:resolve:env:' not in caplog.text
     assert 'PR found after uncertain creation' in capsys.readouterr().out
     assert [call.args[1] for call in api.call_args_list] == ['GET', 'POST', 'GET']
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_edit_only_changes_title_and_body_on_fixed_repository(monkeypatch, tmp_path):
+    creation = prepare(monkeypatch, tmp_path)
+    args = ['pr-edit', '--number', '5', '--title', 'Reviewed title', '--body-file', creation[-1]]
+    api = Mock(side_effect=[[{'number': 5}], {
+        'number': 5, 'title': 'Reviewed title', 'body': 'Reviewed description',
+        'html_url': 'https://github.com/example/pr/5',
+    }])
+    monkeypatch.setattr(client, 'api', api)
+    assert client.main(args) == 0
+    assert [call.args[1] for call in api.call_args_list] == ['GET', 'PATCH']
+    assert api.call_args.args[2] == client.ENDPOINT + '/5'
+    assert api.call_args.args[3] == {'title': 'Reviewed title', 'body': 'Reviewed description'}
+
+
+@pytest.mark.integration
+@pytest.mark.security
+@pytest.mark.parametrize('number', ['0', '-1', 'invalid', '5/merge'])
+def test_edit_refuses_invalid_numbers_before_api(monkeypatch, tmp_path, number):
+    creation = prepare(monkeypatch, tmp_path)
+    api = Mock()
+    monkeypatch.setattr(client, 'api', api)
+    with pytest.raises(SystemExit):
+        client.main(['pr-edit', '--number', number, '--title', 'Title', '--body-file', creation[-1]])
+    api.assert_not_called()
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_edit_does_not_patch_a_pr_missing_from_open_list(monkeypatch, tmp_path):
+    creation = prepare(monkeypatch, tmp_path)
+    api = Mock(return_value=[{'number': 4}])
+    monkeypatch.setattr(client, 'api', api)
+    with pytest.raises(SystemExit):
+        client.main(['pr-edit', '--number', '5', '--title', 'Title', '--body-file', creation[-1]])
+    assert api.call_count == 1
+    assert api.call_args.args[1] == 'GET'
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_edit_failure_is_not_retried(monkeypatch, tmp_path):
+    creation = prepare(monkeypatch, tmp_path)
+    api = Mock(side_effect=[[{'number': 5}], RuntimeError('GitHub PATCH failed (HTTP 403).')])
+    monkeypatch.setattr(client, 'api', api)
+    with pytest.raises(RuntimeError, match='HTTP 403'):
+        client.main(['pr-edit', '--number', '5', '--title', 'Title', '--body-file', creation[-1]])
+    assert [call.args[1] for call in api.call_args_list] == ['GET', 'PATCH']
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_list_details_displays_metadata_without_mutation(monkeypatch, tmp_path, capsys):
+    prepare(monkeypatch, tmp_path)
+    api = Mock(return_value=[{'number': 4, 'title': 'Title', 'body': 'Description',
+                            'html_url': 'https://github.com/example/pr/4'}])
+    monkeypatch.setattr(client, 'api', api)
+    assert client.main(['pr-list', '--details']) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result[0]['title'] == 'Title'
+    assert result[0]['body'] == 'Description'
+    assert api.call_count == 1
+    assert api.call_args.args[1] == 'GET'

@@ -270,8 +270,8 @@ on `ubuntu-slim`, then integration tests and MLflow training on `ubuntu-26.04`
 using checksum-verified DVC data. It retains the model, metrics and inspectable
 MLflow experiment as workflow artifacts.
 See [CI setup and result inspection](docs/taxi-ci.md) for triggers, local
-rehearsal and how to open downloaded results. A GitHub-hosted run remains to be
-verified after publication.
+rehearsal and how to open downloaded results. Both hosted jobs were reported
+green on an earlier revision; confirm the latest checks in GitHub before merging.
 
 ## Taxi prediction API
 
