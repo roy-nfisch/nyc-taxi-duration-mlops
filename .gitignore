@@ -119,6 +119,8 @@ celerybeat.pid
 
 # Environments
 .env
+.env.*
+!.env.example
 .venv
 .uv/
 env/
@@ -165,3 +167,17 @@ cython_debug/
 /mlruns/
 /mlartifacts/
 /mlflow.db*
+
+# Machine-specific OpenShell exports and temporary admin downloads (rules only).
+/config/openshell/base-policy*.txt
+/config/openshell/mle-week06-policy*.yaml
+/config/openshell/github-credential.downloaded*.yaml
+
+# Local agent guidance
+/Agent.md
+/audit
+
+# Generated DVC cache/state and fitted models; keep metadata versionable.
+/.dvc/cache/
+/.dvc/tmp/
+/models/*.skops
