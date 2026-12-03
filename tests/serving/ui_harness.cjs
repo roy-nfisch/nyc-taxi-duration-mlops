@@ -1,4 +1,5 @@
 // Minimal DOM boundary harness: exercises the shipped script, not a browser renderer.
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const mode = process.argv[2];
@@ -8,10 +9,17 @@ for (const id of ["prediction-form", "submit", "prediction", "status", "error", 
     reportValidity: () => true, setAttribute() {}, removeAttribute() {},
     addEventListener(event, callback) { this.callback = callback; }};
 }
-elements["taxi-zone-options"] = { content: { cloneNode: () => ({}) } };
+elements["taxi-zone-options"] = { content: { cloneNode() {
+  const options = { hasNewark: true };
+  options.querySelectorAll = (selector) => {
+    assert.equal(selector, "[data-dropoff-only]");
+    return [{ remove() { options.hasNewark = false; } }];
+  };
+  return options;
+} } };
 for (const [id, defaultZone] of [["pickup", "42"], ["dropoff", "43"]]) {
   elements[id].dataset = { defaultZone };
-  elements[id].append = () => {};
+  elements[id].append = (options) => { elements[id].hasNewark = options.hasNewark; };
 }
 elements.distance.value = "2.5";
 const calls = [];
@@ -41,6 +49,8 @@ const context = {document: {getElementById: (id) => elements[id]},
   }};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync("src/fastapi/static/prediction.js", "utf8"), context);
+assert.equal(elements.pickup.hasNewark, false);
+assert.equal(elements.dropoff.hasNewark, true);
 (async () => {
   if (mode === "invalid") elements.pickup.value = "";
   if (mode === "changed-zones") {

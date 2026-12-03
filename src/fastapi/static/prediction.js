@@ -10,7 +10,13 @@ const dropoff = document.getElementById("dropoff");
 const zoneOptions = document.getElementById("taxi-zone-options");
 
 for (const select of [pickup, dropoff]) {
-  select.append(zoneOptions.content.cloneNode(true));
+  const options = zoneOptions.content.cloneNode(true);
+  if (select === pickup) {
+    for (const option of options.querySelectorAll("[data-dropoff-only]")) {
+      option.remove();
+    }
+  }
+  select.append(options);
   select.value = select.dataset.defaultZone;
 }
 

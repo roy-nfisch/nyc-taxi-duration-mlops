@@ -37,6 +37,17 @@ def test_prediction_page_and_assets_work_outside_project_directory(
         )
         assert '<option value="42">Central Harlem North (42)</option>' in page.text
         assert '<option value="43">Central Park (43)</option>' in page.text
+        airports = page.text.split('<optgroup label="Airports">', 1)[1].split(
+            "</optgroup>", 1
+        )[0]
+        assert (
+            '<option value="1" data-dropoff-only>Newark Airport (1)</option>'
+            in airports
+        )
+        assert (
+            '<option value="264" disabled>Unknown location (264)</option>' in page.text
+        )
+        assert '<option value="265" disabled>Outside NYC (265)</option>' in page.text
         for asset, content_type in [
             ("prediction.js", "javascript"),
             ("prediction.css", "text/css"),

@@ -48,6 +48,11 @@
   </main>
   <!-- NYC TLC Taxi Zone Lookup Table: https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page -->
   <template id="taxi-zone-options">
+    <optgroup label="Airports">
+      <option value="132">JFK Airport (132)</option>
+      <option value="138">LaGuardia Airport (138)</option>
+      <option value="1" data-dropoff-only>Newark Airport (1)</option>
+    </optgroup>
     <optgroup label="Bronx">
       <option value="3">Allerton/Pelham Gardens (3)</option>
       <option value="18">Bedford Park (18)</option>
@@ -263,10 +268,8 @@
       <option value="130">Jamaica (130)</option>
       <option value="2">Jamaica Bay (2)</option>
       <option value="131">Jamaica Estates (131)</option>
-      <option value="132">JFK Airport (132)</option>
       <option value="134">Kew Gardens (134)</option>
       <option value="135">Kew Gardens Hills (135)</option>
-      <option value="138">LaGuardia Airport (138)</option>
       <option value="139">Laurelton (139)</option>
       <option value="145">Long Island City/Hunters Point (145)</option>
       <option value="146">Long Island City/Queens Plaza (146)</option>
@@ -321,9 +324,8 @@
       <option value="251">Westerleigh (251)</option>
     </optgroup>
     <optgroup label="Other locations">
-      <option value="1">Newark Airport (1)</option>
-      <option value="264">NV (264)</option>
-      <option value="265">Unspecified location (265)</option>
+      <option value="264" disabled>Unknown location (264)</option>
+      <option value="265" disabled>Outside NYC (265)</option>
     </optgroup>
   </template>
 </body>
