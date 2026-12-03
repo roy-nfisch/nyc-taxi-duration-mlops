@@ -14,9 +14,9 @@ training, tests, dependencies or versioned data, and on matching pushes to
 Training starts only after the unit-test job succeeds. Each job installs Python
 from `.python-version` and dependencies with `uv sync --locked` in its own
 workspace. Installation time counts toward the timeout; the slim job must finish
-within its 15-minute runner limit. The developer confirmed both jobs were green
-on the earlier PR revision. Hosted timings and the current revision's checks
-have not been independently retrieved by the approved OpenShell client.
+within its 15-minute runner limit. The [demo evidence](demo-evidence.md#ci-tests-training-and-model-reload)
+records an independently reviewed successful hosted run and its artifacts.
+That evidence covers the stated commit, not later unpublished changes.
 
 The integration and training job then:
 

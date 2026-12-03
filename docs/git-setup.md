@@ -59,11 +59,10 @@ Token permissions and OpenShell request rules are separate. Updating token
 permission does not add commands to the helper or allow new API paths.
 The script supports Git transport, PR listing/creation and a
 `pr-edit` command for title/body changes, but its edit request failed and
-has not been verified through OpenShell. There is still no Actions-status
-command. The documented API grant covers the repository's `/pulls` collection. Reading workflow runs/jobs would require a reviewed script
-extension and corresponding read-only OpenShell API rules. Whether the current
-token already permits those reads remains unverified. Workflow-file write
-permission alone does not demonstrate that the complete access path works.
+has not been verified through OpenShell. The VM client has no Actions commands
+or Actions network grants. The coordinating Mac chat uses its separately
+authorized GitHub connection for CI evidence; that access is outside the VM's
+credential and network boundary. Existing Git/PR permissions are unchanged.
 
 ## 2. Mac terminal: stage, lint and import the scoped profile
 
