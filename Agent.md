@@ -3,6 +3,7 @@
 Treat this as a software engineering project that ships a model. Keep the code small, readable, and repeatable.
 
 - Verify the taxi notebook baseline before refactoring. Keep training, serving, and monitoring separate, with clear inputs and outputs. Use classes where they clarify responsibilities or own state; use functions for simple transformations.
+- Use the newest stable Docker image versions when adding or updating the stack. Verify official release information, pin explicit version tags, and keep taxi/reference images, Python settings and CI tooling aligned. Keep the Python image in the declared project series; validate lockfile and model compatibility when upgrading that series. Do not silently retain outdated pins or select prereleases.
 - Use the locked Python environment locally and in CI. Track training data with DVC and record training settings, metrics, and model artifacts in MLflow. Keep credentials and generated artifacts out of Git.
 - Verify each handoff: train from the versioned data, load the saved model, make a real API request, and check that the request reaches monitoring. Service health, data drift, and model accuracy are different checks.
 - Describe the taxi demo as historical replay: measured trip distance is not available at pickup. Keep the Iris reference separate from the taxi implementation.
