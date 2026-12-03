@@ -123,7 +123,9 @@ You do not need to match this structure exactly, but a project like the followin
 │   │   ├── __init__.py
 │   │   ├── __main__.py
 │   │   ├── app.py
-│   │   └── schemas.py
+│   │   ├── schemas.py
+│   │   ├── ui.py           # Browser prediction form
+│   │   └── static/         # HTML, CSS and JavaScript assets
 │   ├── startup/           # Local stack startup and readiness
 │   │   ├── __init__.py
 │   │   └── monitoring.py

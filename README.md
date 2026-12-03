@@ -61,7 +61,9 @@ and tracking files stay local; DVC metadata is version-controlled.
 │   │   ├── __init__.py
 │   │   ├── __main__.py
 │   │   ├── app.py
-│   │   └── schemas.py
+│   │   ├── schemas.py
+│   │   ├── ui.py           # Browser prediction form
+│   │   └── static/         # HTML, CSS and JavaScript assets
 │   ├── startup/           # Local stack startup and readiness
 │   │   ├── __init__.py
 │   │   └── monitoring.py
@@ -97,6 +99,10 @@ and tracking files stay local; DVC metadata is version-controlled.
 ├── uv.lock
 └── README.md
 ```
+
+Use the [prediction page](http://localhost:8000/) after starting the API or Compose
+stack; enter zone IDs and measured distance to receive a duration estimate. See
+the [API guide](docs/taxi-api.md) for request examples and hosting requirements.
 
 Run the taxi monitoring stack and historical replay with the
 [monitoring guide](docs/taxi-monitoring.md). It connects API metrics to

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taxi duration · Prediction</title>
+  <link rel="stylesheet" href="./ui/prediction.css">
+  <script src="./ui/prediction.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="eyebrow">TAXI DURATION / MODEL EXPLORER</span>
+      <a href="./docs">API documentation ↗</a>
+    </header>
+    <section class="introduction">
+      <h1>A trip, three inputs.<br><span>One duration estimate.</span></h1>
+      <p>Explore the trained taxi model using pickup and drop-off zones and the
+        measured trip distance.</p>
+      <p class="notice">Historical replay · Distance is measured after the trip.
+        This estimate is not a pickup-time ETA.</p>
+    </section>
+    <div class="workspace">
+      <form id="prediction-form">
+        <h2>Trip details</h2>
+        <p class="hint">Use NYC taxi zone IDs. Distance is in miles.</p>
+        <label for="pickup">Pickup zone ID</label>
+        <input id="pickup" name="PULocationID" type="number" min="1" step="1" value="42" required>
+        <label for="dropoff">Drop-off zone ID</label>
+        <input id="dropoff" name="DOLocationID" type="number" min="1" step="1" value="43" required>
+        <label for="distance">Measured distance <span>(miles)</span></label>
+        <input id="distance" name="trip_distance" type="number" min="0" step="any" value="2.5" required>
+        <button id="submit" type="submit">Predict duration →</button>
+      </form>
+      <section class="result" aria-labelledby="result-title">
+        <span class="eyebrow">MODEL OUTPUT</span>
+        <h2 id="result-title">Estimated duration</h2>
+        <div id="prediction" class="duration">—</div>
+        <span class="unit">minutes</span>
+        <p id="status" role="status" aria-live="polite">Submit the trip details to see a prediction.</p>
+        <p id="error" role="alert" hidden></p>
+        <p class="footnote">The model returns its raw estimate. Unusual inputs can
+          produce unreliable or negative values; estimates are not clipped.</p>
+      </section>
+    </div>
+    <footer>Uses the same prediction API and monitoring as terminal requests.</footer>
+  </main>
+</body>
+</html>

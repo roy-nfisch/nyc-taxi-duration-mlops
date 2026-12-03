@@ -23,6 +23,11 @@ Use native pytest functions, plain assertions, `pytest.raises` and `pytest.appro
   investigation, and ensure the test fails for the intended reason. A claimed
   skipped operation needs an observable sentinel, not just empty output.
 
+The prediction form checks use Node to execute the shipped JavaScript with a
+small DOM/network harness, including one real HTTP prediction through recording
+and metrics. They skip explicitly if Node is missing. Browser rendering and
+accessibility still need a host check.
+
 The monitoring end-to-end test runs both command-line subcommands through a real
 local HTTP server, SQLite and Evidently. Prometheus scraping and Grafana rendering
 require the separate Docker rehearsal. Git/PR security tests use fake executables

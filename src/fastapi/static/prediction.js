@@ -1,0 +1,71 @@
+"use strict";
+
+const form = document.getElementById("prediction-form");
+const button = document.getElementById("submit");
+const prediction = document.getElementById("prediction");
+const status = document.getElementById("status");
+const error = document.getElementById("error");
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (button.disabled || !form.reportValidity()) return;
+
+  const trip = {
+    PULocationID: Number(document.getElementById("pickup").value),
+    DOLocationID: Number(document.getElementById("dropoff").value),
+    trip_distance: Number(document.getElementById("distance").value),
+  };
+  error.hidden = true;
+  error.textContent = "";
+  prediction.textContent = "—";
+  if (![trip.PULocationID, trip.DOLocationID].every((id) => Number.isSafeInteger(id) && id > 0)
+      || !Number.isFinite(trip.trip_distance) || trip.trip_distance <= 0) {
+    error.textContent = "Enter positive whole-number zone IDs and a positive distance.";
+    error.hidden = false;
+    status.textContent = "Check the trip details.";
+    return;
+  }
+
+  button.disabled = true;
+  form.setAttribute("aria-busy", "true");
+  status.textContent = "Calculating duration…";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch("./predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(trip),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(response.status === 422
+        ? "The API rejected these trip details. Check the values and try again."
+        : "Prediction is unavailable. Please try again later.");
+    }
+    const result = await response.json();
+    if (result === null || typeof result !== "object"
+        || typeof result.predicted_duration_minutes !== "number"
+        || !Number.isFinite(result.predicted_duration_minutes)) {
+      throw new Error("The API returned an invalid prediction.");
+    }
+    prediction.textContent = new Intl.NumberFormat(undefined, {
+      maximumFractionDigits: 2,
+    }).format(result.predicted_duration_minutes);
+    status.textContent = "Prediction received from the trained model.";
+  } catch (failure) {
+    status.textContent = "No prediction available.";
+    error.textContent = failure.name === "AbortError"
+      ? "The request timed out. Try again when the service is ready."
+      : failure instanceof TypeError
+        ? "Cannot reach the prediction service. Check the connection and try again."
+        : failure instanceof SyntaxError
+          ? "The API returned an invalid response."
+          : failure.message;
+    error.hidden = false;
+  } finally {
+    clearTimeout(timeout);
+    button.disabled = false;
+    form.removeAttribute("aria-busy");
+  }
+});

@@ -19,7 +19,8 @@ Then open:
 
 | Site | Address | Check |
 |---|---|---|
-| API | <http://localhost:8000/docs> | Prediction endpoint is available |
+| Prediction UI | <http://localhost:8000/> | Enter trip details and receive an estimate |
+| API documentation | <http://localhost:8000/docs> | Prediction endpoint is available |
 | Prometheus | <http://localhost:9090/targets> | `taxi-api` is UP |
 | Grafana | <http://localhost:3000/d/taxi-monitoring> | Populated request counts, latency and error cards |
 | Evidently | <http://localhost:8081> | Generated input/prediction quality and drift report |

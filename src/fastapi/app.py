@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from src.fastapi.schemas import PredictionRequest, PredictionResponse
+from src.fastapi.ui import router as ui_router, static_files
 from src.config import ServingSettings
 from src.predictor import Predictor, TaxiPredictor
 from src.monitoring.metrics import ApiMetrics, MetricsMiddleware
@@ -59,6 +60,9 @@ def create_app(settings: ServingSettings | None = None, predictor: Predictor | N
             del app.state.model_sha256
 
     app = FastAPI(title='Taxi duration API', description=__doc__, lifespan=lifespan)
+
+    app.include_router(ui_router)
+    app.mount('/ui', static_files(), name='prediction-ui')
 
     metrics = ApiMetrics()
     app.state.metrics = metrics
