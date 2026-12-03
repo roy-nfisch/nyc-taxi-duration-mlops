@@ -119,8 +119,19 @@ You do not need to match this structure exactly, but a project like the followin
 ├── .dvc/                  # Data-versioning configuration
 ├── data/                  # DVC metadata and local training input
 ├── src/
-│   ├── api.py             # HTTP application
-│   ├── schemas.py         # Request/response contracts
+│   ├── fastapi/           # HTTP transport and launcher
+│   │   ├── __init__.py
+│   │   ├── __main__.py
+│   │   ├── app.py
+│   │   └── schemas.py
+│   ├── monitoring/        # Monitoring workflows and infrastructure adapters
+│   │   ├── __init__.py
+│   │   ├── cli.py
+│   │   ├── data.py
+│   │   ├── metrics.py
+│   │   ├── store.py
+│   │   ├── replay.py
+│   │   └── reporting.py
 │   ├── predictor.py       # Model loading and inference
 │   ├── config.py          # Runtime settings
 │   ├── features.py        # Shared feature contract
@@ -129,12 +140,13 @@ You do not need to match this structure exactly, but a project like the followin
 │   ├── tracking.py
 │   └── check_training.py
 ├── tests/
+│   ├── monitoring/
 │   ├── serving/
 │   ├── training/
 │   ├── ci/
 │   ├── security/
 │   └── test_features.py
-├── monitoring/            # Planned taxi monitoring components
+├── monitoring/            # Taxi Prometheus/Grafana configuration; outputs ignored
 ├── models/
 ├── docs/
 ├── scripts/

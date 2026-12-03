@@ -50,11 +50,23 @@ and tracking files stay local; DVC metadata is version-controlled.
 ├── data/                  # Versioned .dvc metadata; parquet ignored
 ├── docs/                  # API, CI, retrieval and OpenShell guides
 ├── models/                # Generated model artifacts, ignored
+├── monitoring/            # Taxi Prometheus/Grafana configuration; outputs ignored
 ├── scripts/               # CI orchestration and OpenShell Git/PR helpers
 ├── src/
 │   ├── __init__.py
-│   ├── api.py
-│   ├── schemas.py
+│   ├── fastapi/           # HTTP transport and launcher
+│   │   ├── __init__.py
+│   │   ├── __main__.py
+│   │   ├── app.py
+│   │   └── schemas.py
+│   ├── monitoring/        # Monitoring workflows and infrastructure adapters
+│   │   ├── __init__.py
+│   │   ├── cli.py
+│   │   ├── data.py
+│   │   ├── metrics.py
+│   │   ├── store.py
+│   │   ├── replay.py
+│   │   └── reporting.py
 │   ├── predictor.py
 │   ├── config.py
 │   ├── features.py
@@ -63,6 +75,7 @@ and tracking files stay local; DVC metadata is version-controlled.
 │   ├── tracking.py
 │   └── check_training.py
 ├── tests/
+│   ├── monitoring/
 │   ├── serving/
 │   ├── training/
 │   ├── ci/
@@ -78,8 +91,9 @@ and tracking files stay local; DVC metadata is version-controlled.
 └── README.md
 ```
 
-Taxi monitoring is the next implementation stage; its runtime components have
-not yet been added to the taxi application.
+Run the taxi monitoring stack and historical replay with the
+[monitoring guide](docs/taxi-monitoring.md). It connects API metrics to
+Prometheus/Grafana and recorded inputs/predictions to Evidently reports.
 
 ## Project Flow
 
@@ -278,7 +292,7 @@ verified after publication.
 Serve the saved model with FastAPI using `.env` settings:
 
 ```sh
-uv run --locked python -m src.api --env-file .env
+uv run --locked python -m src.fastapi --env-file .env
 ```
 
 See [API setup and requests](docs/taxi-api.md) for required settings, the prediction

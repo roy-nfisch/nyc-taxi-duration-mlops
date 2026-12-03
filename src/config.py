@@ -1,4 +1,4 @@
-"""Load validated training and serving settings at application boundaries.
+"""Load validated training, serving and monitoring settings at application boundaries.
 
 CLI overrides take precedence over process environment values, followed by an
 optional .env file. Data and model paths are required. Model settings retain
@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Mapping
 
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 BASELINE_TEST_SIZE = 0.2
@@ -162,6 +162,17 @@ class ServingSettings(BaseModel):
     model_path: Path
     host: str
     port: int = Field(strict=True, ge=1, le=65535)
+    predictions_db: Path | None = None
+    prediction_retention_rows: int | None = Field(default=None, ge=5, strict=True)
+
+    @model_validator(mode='after')
+    def require_recording_capacity(self):
+        """Reject storage/model collisions and recording without a row bound."""
+        if self.predictions_db is not None and self.predictions_db.resolve() == self.model_path.resolve():
+            raise ValueError('Prediction storage must differ from the model artifact.')
+        if self.predictions_db is not None and self.prediction_retention_rows is None:
+            raise ValueError('Prediction recording requires TAXI_PREDICTION_RETENTION_ROWS.')
+        return self
 
     @field_validator('model_path', 'host', mode='before')
     @classmethod
@@ -189,4 +200,80 @@ class ServingSettings(BaseModel):
             settings['port'] = int(settings['port'])
         except (ValueError, TypeError):
             raise ValueError('TAXI_API_PORT must be an integer.') from None
+        if values.get('TAXI_PREDICTIONS_DB', '').strip():
+            settings['predictions_db'] = values['TAXI_PREDICTIONS_DB']
+            try:
+                settings['prediction_retention_rows'] = int(values['TAXI_PREDICTION_RETENTION_ROWS'])
+            except (KeyError, ValueError, TypeError):
+                raise ValueError('TAXI_PREDICTION_RETENTION_ROWS must be an integer.') from None
         return cls(**settings)
+
+
+class MonitoringSettings(BaseModel):
+    """Explicit replay/report paths and limits; no environment reads in library code."""
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+    predictions_db: Path
+    report_dir: Path
+    replay_manifest: Path
+    api_url: AnyHttpUrl
+    replay_rows: int = Field(ge=5, le=10000)
+    retention_rows: int = Field(ge=5)
+    timeout_seconds: float = Field(gt=0, le=60, allow_inf_nan=False)
+
+    @field_validator('predictions_db', 'report_dir', 'replay_manifest', mode='before')
+    @classmethod
+    def nonblank_paths(cls, value):
+        if isinstance(value, str) and not value.strip():
+            raise ValueError('Monitoring paths must not be blank.')
+        return value
+
+    @model_validator(mode='after')
+    def validate_limits(self):
+        """Keep replay within retention and require a credential-free API base URL."""
+        if self.replay_rows > self.retention_rows:
+            raise ValueError('Replay rows exceed prediction retention.')
+        if self.api_url.username or self.api_url.password or self.api_url.query or self.api_url.fragment:
+            raise ValueError('API URL must not contain credentials, query or fragment.')
+        return self
+
+    @classmethod
+    def from_environment(
+        cls, env_file: Path | None = Path('.env'),
+        environ: Mapping[str, str] | None = None,
+    ) -> 'MonitoringSettings':
+        """Require monitoring paths and limits from literal dotenv/process values.
+
+        An explicit mapping replaces process variables for embedding/tests.
+        Pydantic validates numeric ranges before any network or filesystem I/O.
+        """
+        values = load_environment(env_file, environ)
+        names = {
+            'predictions_db': 'TAXI_PREDICTIONS_DB',
+            'report_dir': 'TAXI_REPORT_DIR',
+            'replay_manifest': 'TAXI_REPLAY_MANIFEST',
+            'api_url': 'TAXI_REPLAY_URL',
+            'replay_rows': 'TAXI_REPLAY_ROWS',
+            'retention_rows': 'TAXI_PREDICTION_RETENTION_ROWS',
+            'timeout_seconds': 'TAXI_REPLAY_TIMEOUT_SECONDS',
+        }
+        missing = [key for key in names.values() if key not in values]
+        if missing:
+            raise ValueError('Missing monitoring settings: ' + ', '.join(missing))
+        return cls(**{name: values[key] for name, key in names.items()})
+
+
+def load_replay_settings(
+    env_file: Path | None = Path('.env'), environ: Mapping[str, str] | None = None,
+) -> tuple[TrainingSettings, MonitoringSettings]:
+    """Build replay/report settings from one literal environment snapshot.
+
+    Read dotenv/process values once so both settings objects describe the same
+    invocation even if the source changes during validation. An explicit mapping
+    replaces the process environment. Construction never mutates its sources.
+    """
+    snapshot = load_environment(env_file, environ)
+    return (
+        TrainingSettings.from_environment(env_file=None, environ=snapshot),
+        MonitoringSettings.from_environment(env_file=None, environ=snapshot),
+    )

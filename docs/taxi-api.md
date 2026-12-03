@@ -71,30 +71,40 @@ parity, startup failures, one-time loading, request rejection and generic
 prediction errors. A real HTTP
 rehearsal must additionally compare a held-out taxi request with the saved
 pipeline's direct prediction; record that evidence before completing serving.
-Monitoring the prediction flow follows separately.
+For Prometheus metrics, bounded prediction recording and Evidently reports, see
+the [monitoring guide](taxi-monitoring.md).
 
 
 ## Code organization
 
 ```text
 src/
-├── fastapi/           # HTTP transport and launcher
-│   ├── __init__.py
-│   ├── __main__.py
-│   ├── app.py
-│   └── schemas.py
-├── predictor.py       # Predictor protocol, artifact validation and inference
-├── config.py          # Training/serving settings and shared dotenv loader
-├── features.py        # Shared columns, inference encoding and feature checks
-├── preprocess.py      # Reviewed training-data preparation
-├── train.py           # Training orchestration and CLI
-├── tracking.py        # MLflow persistence
-└── check_training.py  # Data, run and saved-model verification
+├── fastapi/
+│   ├── __init__.py     # FastAPI package boundary
+│   ├── __main__.py     # python -m src.fastapi launcher
+│   ├── app.py          # Routes, application factory and lifespan
+│   └── schemas.py      # Pydantic HTTP request/response contracts
+├── monitoring/
+│   ├── __init__.py     # No eager reporting imports
+│   ├── cli.py          # replay/report command-line boundary
+│   ├── metrics.py      # Prometheus registry and HTTP instrumentation
+│   ├── store.py        # Bounded SQLite prediction recording
+│   ├── data.py         # Replay cohort identity and validation
+│   ├── replay.py       # Historical replay workflow
+│   └── reporting.py    # Evidently report workflow
+├── predictor.py        # Shared model loading and inference
+├── config.py           # Settings and coherent environment snapshots
+├── features.py         # Shared feature contract
+├── preprocess.py       # Reviewed training-data preparation
+├── train.py            # Training orchestration and CLI
+├── tracking.py         # MLflow persistence
+└── check_training.py   # Data, run and saved-model verification
 
 tests/
 ├── serving/
 │   ├── test_api.py      # HTTP, lifecycle and security checks
 │   └── test_serving.py  # Settings, schemas and predictor checks
+├── monitoring/         # Metrics, recording, replay and report checks
 ├── training/           # Training and tracking checks
 ├── ci/                 # Workflow and orchestration checks
 ├── security/           # Git/OpenShell security checks
