@@ -1,6 +1,10 @@
 # Develop the taxi project in OpenShell
 
-Use one checkout inside OpenShell at `/sandbox/mle-mlops-project`. Codex on
+These instructions describe the original OpenShell workspace. Current cleanup
+and presentation work runs on the Mac; the README covers local application setup.
+Do not synchronize or overwrite either checkout automatically.
+
+For remote development, use one checkout at `/sandbox/mle-mlops-project`. Codex on
 the Mac is the chosen development interface, with commands executing in the
 remote OpenShell workspace. VS Code and the optional Tart setup access the
 same checkout.
@@ -74,8 +78,7 @@ code --new-window --remote ssh-remote+mle-week06 /sandbox/mle-mlops-project
 
 The earlier `forkpty(3)` failure was traced to terminal-device access in the
 sandbox filesystem policy. The repair and its verification are recorded below.
-NFISCH-10 is complete following the decision to use Codex on the Mac. The
-optional VS Code terminal repair is also documented for future use.
+The optional VS Code terminal repair is also documented for future use.
 
 For a command from a separate Mac terminal, use the configured SSH alias:
 
@@ -146,7 +149,7 @@ historical replay, not a pickup-time ETA service.
 
 1. Extract reusable training code and compare it with the reproduced baseline.
 2. Track the training data with DVC and training runs/artifacts with MLflow.
-3. Run taxi training in GitHub Actions; the Iris reference workflow is separate.
+3. Run taxi training in GitHub Actions and inspect its retained evidence.
 4. Serve the saved model and verify a real prediction request.
 5. Connect request metrics to Prometheus/Grafana and prediction inputs to Evidently.
 

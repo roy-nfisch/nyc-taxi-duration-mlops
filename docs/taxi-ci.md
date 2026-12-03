@@ -2,8 +2,7 @@
 
 The Taxi Training workflow runs the taxi pipeline on pull requests affecting
 training, tests, dependencies or versioned data, and on matching pushes to
-`main`. It also supports manual execution from GitHub Actions. The Iris
-reference workflow remains separate.
+`main`. It also supports manual execution from GitHub Actions.
 
 ## What the jobs do
 

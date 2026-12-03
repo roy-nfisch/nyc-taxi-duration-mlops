@@ -24,7 +24,7 @@ In GitHub's **account settings, not repository settings**:
 **avatar → Settings → Developer settings → Personal access tokens →
 Fine-grained tokens → Generate new token**.
 
-- Select the correct resource owner and **Only select repositories → mle-mlops-project**.
+- Select the correct resource owner and **Only select repositories → nyc-taxi-duration-mlops**.
 - Set an expiry and **Repository permissions → Contents → Read and write**.
 - Workflow-file updates need additional permission, explicitly enabled by the
   developer for this project. See the recorded capabilities below. Ordinary
@@ -67,16 +67,18 @@ permission alone does not demonstrate that the complete access path works.
 
 ## 2. Mac terminal: stage, lint and import the scoped profile
 
-Use the **physical Mac**, not Tart. This Mac folder holds reviewed administrative
-rules/documentation, not a second development checkout to synchronize. No token,
-environment dump or credential cache belongs here.
+Use the **physical Mac**, not Tart, and run from this repository's checkout.
+Administrative rules stay under its `config/openshell` directory; never store a
+token, environment dump or credential cache there. Do not synchronize another
+checkout automatically.
 
 ```zsh
 export OPENSHELL_GATEWAY=openshell
 export OPENSHELL_WORKSPACE=default
 openshell gateway info
 umask 077
-config_dir="$HOME/neue-fische/week_22/mle-mlops-project/config/openshell"
+mac_project="$(git rev-parse --show-toplevel)"
+config_dir="$mac_project/config/openshell"
 mkdir -p "$config_dir"
 ```
 
@@ -84,7 +86,7 @@ Before downloading/exporting, keep runtime staging files local using the Mac
 repository's **local exclude file** (not a VM rule or a source synchronization):
 
 ```zsh
-mac_project="$HOME/neue-fische/week_22/mle-mlops-project"
+mac_project="$(git rev-parse --show-toplevel)"
 exclude_file=$(git -C "$mac_project" rev-parse --path-format=absolute --git-path info/exclude)
 vim "$exclude_file"
 ```
@@ -205,9 +207,9 @@ standalone policy file:
         protocol: rest
         enforcement: enforce
         rules:
-          - allow: {method: GET, path: /roy-nfisch/mle-mlops-project.git/info/refs*}
-          - allow: {method: POST, path: /roy-nfisch/mle-mlops-project.git/git-upload-pack}
-          - allow: {method: POST, path: /roy-nfisch/mle-mlops-project.git/git-receive-pack}
+          - allow: {method: GET, path: /roy-nfisch/nyc-taxi-duration-mlops.git/info/refs*}
+          - allow: {method: POST, path: /roy-nfisch/nyc-taxi-duration-mlops.git/git-upload-pack}
+          - allow: {method: POST, path: /roy-nfisch/nyc-taxi-duration-mlops.git/git-receive-pack}
     binaries:
       - path: /usr/bin/git
       - path: /usr/lib/git-core/git-remote-http
@@ -241,7 +243,7 @@ Existing kernels/shells can lack the provider environment. From the repository:
 ```sh
 cd /sandbox/mle-mlops-project
 sh scripts/git-with-openshell.sh ls-remote \
-  https://github.com/roy-nfisch/mle-mlops-project.git HEAD
+  https://github.com/roy-nfisch/nyc-taxi-duration-mlops.git HEAD
 ```
 
 The VM-only helper rejects missing/raw tokens before invoking Git. It checks

@@ -1,5 +1,40 @@
 # Retrieve the taxi training data
 
+## Download for local training
+
+Run from the project root after `uv sync --locked`. These commands work on
+macOS and Linux and need internet access. They preserve an existing input file;
+its checksum is still checked. Stop if a command fails.
+
+```sh
+(
+  set -eu
+  mkdir -p data
+  file=data/green_tripdata_2024-01.parquet
+  if [ ! -e "$file" ]; then
+    curl --disable --fail --silent --show-error --proto '=https' \
+      --connect-timeout 10 --max-time 120 \
+      --output "$file.part" \
+      https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2024-01.parquet
+    uv run --locked python -c \
+      'import hashlib, pathlib, sys; p=pathlib.Path(sys.argv[1]); expected="1512a953bed564ac68dcb622827424dfb4f68ad93c2a4572e50ef6ab0b09c1ad"; sys.exit(0 if hashlib.sha256(p.read_bytes()).hexdigest()==expected else "Dataset checksum mismatch; input not published.")' \
+      "$file.part"
+    mv "$file.part" "$file"
+  fi
+  uv run --locked python -c \
+    'import hashlib, pathlib, sys; p=pathlib.Path(sys.argv[1]); expected="1512a953bed564ac68dcb622827424dfb4f68ad93c2a4572e50ef6ab0b09c1ad"; sys.exit(0 if hashlib.sha256(p.read_bytes()).hexdigest()==expected else "Dataset checksum mismatch.")' \
+    "$file"
+  printf 'Verified dataset: %s\n' "$file"
+)
+```
+
+Then run `uv run --locked python -m src.train` to produce the local model before
+starting the API or Compose stack. DVC has no configured shared remote here:
+`dvc checkout` can restore a local cached copy, but is not a fresh download.
+The remaining sections record the optional OpenShell-specific access setup.
+
+## OpenShell source access
+
 The public source is:
 
 ```text
