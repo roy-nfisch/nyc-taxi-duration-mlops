@@ -1,9 +1,13 @@
-"""Train the notebook's taxi duration baseline from a local parquet dataset."""
+"""Train a configured Green Taxi duration pipeline for historical replay."""
 
 import argparse
+from dataclasses import asdict, dataclass, replace
+import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Protocol
 
 import pandas as pd
 import skops.io
@@ -13,21 +17,57 @@ from sklearn.metrics import root_mean_squared_error
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline, make_pipeline
 
-from src.preprocess import FEATURES, TARGET, preprocess
+from src.config import (
+    BASELINE_RANDOM_STATE,
+    BASELINE_TEST_SIZE,
+    DEFAULT_EXPERIMENT_NAME,
+    TrainingSettings,
+)
+from src.preprocess import FEATURES, TARGET, TaxiPreprocessor
 
-TEST_SIZE = 0.2
-RANDOM_STATE = 42
-DEFAULT_DATA = Path("data/green_tripdata_2024-01.parquet")
-DEFAULT_MODEL = Path("models/taxi-duration.skops")
+TEST_SIZE = BASELINE_TEST_SIZE
+RANDOM_STATE = BASELINE_RANDOM_STATE
+
+
+class TrainingTracker(Protocol):
+    """Dependency accepted by TaxiTrainer for recording a completed model."""
+
+    def log(
+        self, model: Pipeline, data_path: Path,
+        metrics: dict[str, float | int | str], settings: TrainingSettings,
+    ) -> dict[str, str]:
+        """Record metrics including snapshot dataset_sha256; return run_id/model_uri."""
+        ...
+
+
+@dataclass(frozen=True)
+class TrainingResult:
+    """Evaluation and artifact details produced by one training invocation."""
+
+    rmse_minutes: float
+    raw_rows: int
+    prepared_rows: int
+    train_rows: int
+    test_rows: int
+    test_size: float
+    random_state: int
+    model_path: str
+    dataset_sha256: str
+    run_id: str | None = None
+    model_uri: str | None = None
+
+    def to_dict(self) -> dict[str, float | int | str]:
+        """Return JSON-ready metrics, omitting absent tracking identifiers."""
+        return {key: value for key, value in asdict(self).items() if value is not None}
 
 
 def train_model(features: pd.DataFrame, target: pd.Series) -> Pipeline:
-    """Return a fitted DictVectorizer and LinearRegression pipeline.
+    """Fit and return a DictVectorizer and LinearRegression pipeline.
 
-    Features must be prepared by preprocess, with string pickup/drop-off IDs
-    and numeric trip_distance in miles. Target contains duration in minutes
-    for the same rows, in the same order. Only these training rows are fitted.
-    The returned pipeline predicts from lists of feature dictionaries.
+    Features contain string pickup/drop-off IDs and numeric distance in
+    miles as prepared by TaxiPreprocessor. Target contains duration in
+    minutes for the same rows and order. The returned pipeline owns fitted
+    state and predicts from lists of feature dictionaries.
     """
     model = make_pipeline(DictVectorizer(), LinearRegression())
     model.fit(features.to_dict(orient="records"), target)
@@ -35,82 +75,156 @@ def train_model(features: pd.DataFrame, target: pd.Series) -> Pipeline:
 
 
 def evaluate_model(model: Pipeline, features: pd.DataFrame, target: pd.Series) -> float:
-    """Return RMSE in minutes from a fitted pipeline and held-out trips.
+    """Return held-out RMSE in minutes using the fitted model's existing state.
 
-    Features use the same prepared columns and types as train_model. Target
-    contains observed duration in minutes in the corresponding row order.
-    Evaluation uses the existing fitted vectorizer and regression model.
+    Features and target use the prepared schema and corresponding row order
+    expected by train_model. Evaluation performs no fitting or configuration
+    loading. Scikit-learn validation errors propagate to the caller.
     """
     predictions = model.predict(features.to_dict(orient="records"))
     return float(root_mean_squared_error(target, predictions))
 
 
-def train(data_path: Path, model_path: Path) -> dict[str, float | int | str]:
-    """Train from a local parquet file and atomically save a skops pipeline.
+class TaxiTrainer:
+    """Coordinate one training run using explicitly supplied dependencies.
 
-    Data must have the raw columns required by preprocess. Paths are resolved
-    from the caller's working directory. Split prepared rows 80/20 using seed
-    42, then fit on the training rows and evaluate on the held-out rows.
-
-    Create the output directory as needed and replace an existing model only
-    after serialization succeeds. Return RMSE in minutes, raw/prepared/split
-    row counts, split settings and the model path. Raise ValueError when input
-    and output resolve to the same path or fewer than two prepared trips
-    remain. Data-reading, schema, fitting and filesystem errors propagate.
+    Settings define paths, filters and split behavior. The preprocessor owns
+    feature preparation and the optional tracker records the trained result.
+    Injected preprocessors must use the same filter bounds as settings.
+    Neither this class nor its dependencies load runtime environment values.
     """
-    if data_path.resolve() == model_path.resolve():
-        raise ValueError("The model output must use a different path from the input data.")
-    dataframe = pd.read_parquet(data_path)
-    prepared = preprocess(dataframe)
-    if len(prepared) < 2:
-        raise ValueError("At least two trips must remain after preprocessing.")
-    train_features, test_features, train_target, test_target = train_test_split(
-        prepared[FEATURES],
-        prepared[TARGET],
-        random_state=RANDOM_STATE,
-        test_size=TEST_SIZE,
+
+    def __init__(
+        self,
+        settings: TrainingSettings,
+        preprocessor: TaxiPreprocessor | None = None,
+        tracker: TrainingTracker | None = None,
+    ) -> None:
+        self.settings = settings
+        self.preprocessor = preprocessor if preprocessor is not None else TaxiPreprocessor(settings)
+        self.tracker = tracker
+        self._validate_preprocessor_settings()
+
+    def _validate_preprocessor_settings(self) -> None:
+        """Reject filter drift before preparation or any artifact writes."""
+        for name in ("duration_min", "duration_max", "distance_min", "distance_max"):
+            if getattr(self.preprocessor.settings, name) != getattr(self.settings, name):
+                raise ValueError(f"Preprocessor {name} must match training settings.")
+
+    def run(self) -> TrainingResult:
+        """Read local parquet, prepare/split trips, fit, evaluate and persist.
+
+        The parquet is read into memory once for parsing and its SHA-256.
+        At least two prepared trips are required. The output directory is
+        created as needed. A previous local model is replaced only after
+        serialization succeeds. Each tracker receives the fitted model and
+        the same settings used for training. Tracking failures propagate
+        after the local model is saved. Data, schema and filesystem errors
+        also propagate, preserving their original exception details.
+        """
+        self._validate_preprocessor_settings()
+        # Hash and parse the same snapshot, even if the source path is replaced.
+        dataset = self.settings.data_path.read_bytes()
+        dataset_sha256 = hashlib.sha256(dataset).hexdigest()
+        dataframe = pd.read_parquet(BytesIO(dataset))
+        del dataset
+        prepared = self.preprocessor.prepare(dataframe)
+        if len(prepared) < 2:
+            raise ValueError("At least two trips must remain after preprocessing.")
+        train_features, test_features, train_target, test_target = train_test_split(
+            prepared[FEATURES], prepared[TARGET],
+            random_state=self.settings.random_state, test_size=self.settings.test_size,
+        )
+        model = train_model(train_features, train_target)
+        rmse = evaluate_model(model, test_features, test_target)
+        self.settings.model_path.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=self.settings.model_path.parent) as temporary:
+            temporary_model = Path(temporary) / self.settings.model_path.name
+            skops.io.dump(model, temporary_model)
+            temporary_model.replace(self.settings.model_path)
+        result = TrainingResult(
+            rmse_minutes=rmse, raw_rows=len(dataframe), prepared_rows=len(prepared),
+            train_rows=len(train_features), test_rows=len(test_features),
+            test_size=self.settings.test_size, random_state=self.settings.random_state,
+            model_path=str(self.settings.model_path), dataset_sha256=dataset_sha256,
+        )
+        if self.tracker is not None:
+            tracking = self.tracker.log(model, self.settings.data_path, result.to_dict(), self.settings)
+            result = replace(result, **tracking)
+        return result
+
+
+def train(
+    data_path: Path,
+    model_path: Path,
+    *,
+    tracking_uri: str | None = None,
+    experiment_name: str = DEFAULT_EXPERIMENT_NAME,
+) -> dict[str, float | int | str]:
+    """Provide the compatible dictionary-returning training entry point.
+
+    This function uses baseline configuration and performs no .env loading.
+    Paths are relative to the caller's working directory. Supply tracking_uri
+    to construct an MLflow tracker, or use TaxiTrainer directly for injected
+    dependencies and custom settings. Tracking failures leave the saved local
+    model available and propagate to the caller.
+    """
+    settings = TrainingSettings(
+        data_path=data_path, model_path=model_path, tracking_uri=tracking_uri,
+        experiment_name=experiment_name,
     )
-    model = train_model(train_features, train_target)
-    rmse = evaluate_model(model, test_features, test_target)
-    model_path.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=model_path.parent) as temporary:
-        temporary_model = Path(temporary) / model_path.name
-        skops.io.dump(model, temporary_model)
-        temporary_model.replace(model_path)
-    return {
-        "rmse_minutes": rmse,
-        "raw_rows": len(dataframe),
-        "prepared_rows": len(prepared),
-        "train_rows": len(train_features),
-        "test_rows": len(test_features),
-        "test_size": TEST_SIZE,
-        "random_state": RANDOM_STATE,
-        "model_path": str(model_path),
-    }
+    tracker = None
+    if settings.tracking_uri is not None:
+        from src.tracking import MlflowTracker
+
+        tracker = MlflowTracker(settings.tracking_uri)
+    return TaxiTrainer(settings, tracker=tracker).run().to_dict()
 
 
 def main() -> None:
-    """Parse file paths, run training and print metrics as JSON to stdout."""
+    """Load settings, construct dependencies and print one result as JSON."""
     parser = argparse.ArgumentParser(
         description=__doc__,
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         epilog=(
-            "Run from the project root. Relative paths use the working directory. "
-            "Prints row counts and held-out RMSE in minutes as JSON. "
-            "Uses measured trip distance for historical replay."
+            "CLI options override process variables, which override .env. "
+            "Supply both data and model paths. Relative paths use the working directory. "
+            "Output includes held-out RMSE in minutes and artifact details. "
+            "Measured distance supports historical replay."
         ),
     )
-    parser.add_argument(
-        "--data-path", type=Path, default=DEFAULT_DATA, metavar="PATH",
-        help="Existing Green Taxi parquet containing timestamps, location IDs and distance",
-    )
-    parser.add_argument(
-        "--model-path", type=Path, default=DEFAULT_MODEL, metavar="PATH",
-        help="Output skops pipeline path; creates parent directories and replaces an existing model",
-    )
+    parser.add_argument("--env-file", type=Path, default=Path(".env"), metavar="PATH",
+                        help="Optional dotenv file (default .env); values are read literally")
+    parser.add_argument("--data-path", default=None, metavar="PATH",
+                        help="Local taxi parquet; overrides TAXI_DATA_PATH")
+    parser.add_argument("--model-path", default=None, metavar="PATH",
+                        help="Output skops pipeline; overrides TAXI_MODEL_PATH")
+    parser.add_argument("--test-size", type=float, default=None,
+                        help="Held-out row fraction; overrides TAXI_TEST_SIZE")
+    parser.add_argument("--random-state", type=int, default=None,
+                        help="Split seed; overrides TAXI_RANDOM_STATE")
+    parser.add_argument("--tracking-uri", default=None,
+                        help="MLflow URI; overrides MLFLOW_TRACKING_URI")
+    parser.add_argument("--experiment-name", default=None,
+                        help="MLflow experiment; overrides MLFLOW_EXPERIMENT_NAME")
+    parser.add_argument("--no-tracking", action="store_true",
+                        help="Save the local model without recording an MLflow run")
     arguments = parser.parse_args()
-    metrics = train(arguments.data_path, arguments.model_path)
-    print(json.dumps(metrics, indent=2))
+    overrides = vars(arguments).copy()
+    env_file = overrides.pop("env_file")
+    no_tracking = overrides.pop("no_tracking")
+    try:
+        settings = TrainingSettings.from_environment(env_file=env_file, overrides=overrides)
+        if no_tracking:
+            settings = replace(settings, tracking_uri=None)
+    except (TypeError, ValueError) as error:
+        parser.error(str(error))
+    tracker = None
+    if settings.tracking_uri is not None:
+        from src.tracking import MlflowTracker
+
+        tracker = MlflowTracker(settings.tracking_uri)
+    result = TaxiTrainer(settings, tracker=tracker).run()
+    print(json.dumps(result.to_dict(), indent=2))
 
 
 if __name__ == "__main__":

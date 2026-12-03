@@ -47,4 +47,5 @@ markers = [
     "unit: isolated transformations and configuration behavior",
     "integration: collaboration with files, subprocesses or external libraries",
     "security: synthetic Git credential and TLS protections",
+    "mlflow: MLflow run lifecycle and model artifact persistence",
 ]
