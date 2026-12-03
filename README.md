@@ -36,6 +36,51 @@ By the end of this repository, you should be able to:
 
 The starter notebook comes from [mle-monitoring-in-ml](https://github.com/neuefische/mle-monitoring-in-ml/blob/2a805a98f7d6cf2266b291c0984c98f93bc6d9d3/01-train-ml-model.ipynb). The Iris solution illustrates the operational workflow; it is not a replacement for refactoring your taxi model.
 
+## Project structure
+
+The current taxi implementation is organized as follows. Generated data, model
+and tracking files stay local; DVC metadata is version-controlled.
+
+```text
+.
+├── .github/workflows/
+│   ├── taxi-training.yaml
+│   └── reference-solution.yaml
+├── .dvc/                  # Versioned configuration; cache/state ignored
+├── data/                  # Versioned .dvc metadata; parquet ignored
+├── docs/                  # API, CI, retrieval and OpenShell guides
+├── models/                # Generated model artifacts, ignored
+├── scripts/               # CI orchestration and OpenShell Git/PR helpers
+├── src/
+│   ├── __init__.py
+│   ├── api.py
+│   ├── schemas.py
+│   ├── predictor.py
+│   ├── config.py
+│   ├── features.py
+│   ├── preprocess.py
+│   ├── train.py
+│   ├── tracking.py
+│   └── check_training.py
+├── tests/
+│   ├── serving/
+│   ├── training/
+│   ├── ci/
+│   ├── security/
+│   └── test_features.py
+├── solution/              # Separate Iris reference, including its monitoring
+├── assets/
+├── 01-train-ml-model.ipynb
+├── .env.example
+├── .python-version
+├── pyproject.toml
+├── uv.lock
+└── README.md
+```
+
+Taxi monitoring is the next implementation stage; its runtime components have
+not yet been added to the taxi application.
+
 ## Project Flow
 
 ```mermaid
@@ -227,6 +272,18 @@ MLflow experiment as workflow artifacts.
 See [CI setup and result inspection](docs/taxi-ci.md) for triggers, local
 rehearsal and how to open downloaded results. Both hosted jobs were reported
 green on an earlier revision; confirm the latest checks in GitHub before merging.
+
+## Taxi prediction API
+
+Serve the saved model with FastAPI using `.env` settings:
+
+```sh
+uv run --locked python -m src.api --env-file .env
+```
+
+See [API setup and requests](docs/taxi-api.md) for required settings, the prediction
+schema and validation. The endpoint predicts duration in minutes for historical
+replay using measured trip distance.
 
 ## Tests
 

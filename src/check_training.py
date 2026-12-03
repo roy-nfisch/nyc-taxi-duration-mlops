@@ -23,7 +23,8 @@ from sklearn.model_selection import train_test_split
 import yaml
 
 from src.config import TrainingSettings
-from src.preprocess import FEATURES, TARGET, TaxiPreprocessor
+from src.features import FEATURES, TARGET
+from src.preprocess import TaxiPreprocessor
 from src.train import evaluate_model
 
 

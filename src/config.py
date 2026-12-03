@@ -1,4 +1,4 @@
-"""Load training configuration at the application boundary.
+"""Load validated training and serving settings at application boundaries.
 
 CLI overrides take precedence over process environment values, followed by an
 optional .env file. Data and model paths are required. Model settings retain
@@ -13,11 +13,29 @@ from pathlib import Path
 from typing import Mapping
 
 from dotenv import dotenv_values
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 BASELINE_TEST_SIZE = 0.2
 BASELINE_RANDOM_STATE = 42
 DEFAULT_EXPERIMENT_NAME = "taxi-duration-training"
+
+
+def load_environment(
+    env_file: Path | None = Path('.env'), environ: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    """Merge literal dotenv values with process variables without mutating either.
+
+    Callers retain responsibility for selecting and validating their own settings.
+    An explicit mapping replaces the process environment for deterministic tests.
+    Keys without a dotenv value are omitted, while explicit empty strings remain.
+    """
+    values = {} if env_file is None else {
+        key: value for key, value in dotenv_values(env_file, interpolate=False).items()
+        if value is not None
+    }
+    values.update(os.environ if environ is None else environ)
+    return values
 
 
 def _validate_finite(name: str, value: float) -> None:
@@ -96,11 +114,7 @@ class TrainingSettings(PreprocessingSettings):
         environment/file value intact. An empty MLFLOW_TRACKING_URI disables
         tracking. Invalid settings raise ValueError before any training I/O.
         """
-        values = {}
-        if env_file is not None:
-            values.update({key: value for key, value in dotenv_values(env_file, interpolate=False).items()
-                           if value is not None})
-        values.update(os.environ if environ is None else environ)
+        values = load_environment(env_file, environ)
         fields = {
             "data_path": ("TAXI_DATA_PATH", Path),
             "model_path": ("TAXI_MODEL_PATH", Path),
@@ -133,4 +147,46 @@ class TrainingSettings(PreprocessingSettings):
                 f"Missing required path settings: {', '.join(missing)}. "
                 "Set them in the environment or .env, or supply the corresponding CLI options."
             )
+        return cls(**settings)
+
+
+class ServingSettings(BaseModel):
+    """Required deployment settings, injected once at API startup.
+
+    Paths are relative to the process working directory. Process variables
+    override literal dotenv values; loading never mutates the environment.
+    Host and port configure the module launcher, not inference behavior.
+    """
+
+    model_config = ConfigDict(frozen=True, extra='forbid')
+    model_path: Path
+    host: str
+    port: int = Field(strict=True, ge=1, le=65535)
+
+    @field_validator('model_path', 'host', mode='before')
+    @classmethod
+    def reject_blank(cls, value):
+        """Prevent a blank model path from becoming the current directory."""
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                raise ValueError('A nonblank path or host is required.')
+        return value
+
+    @classmethod
+    def from_environment(
+        cls, env_file: Path | None = Path('.env'),
+        environ: Mapping[str, str] | None = None,
+    ) -> 'ServingSettings':
+        """Load only API settings; unrelated training/MLflow keys are ignored."""
+        values = load_environment(env_file, environ)
+        names = {'model_path': 'TAXI_MODEL_PATH', 'host': 'TAXI_API_HOST', 'port': 'TAXI_API_PORT'}
+        missing = [name for name in names.values() if values.get(name) is None]
+        if missing:
+            raise ValueError('Missing API settings: ' + ', '.join(missing))
+        settings = {field: values[name] for field, name in names.items()}
+        try:
+            settings['port'] = int(settings['port'])
+        except (ValueError, TypeError):
+            raise ValueError('TAXI_API_PORT must be an integer.') from None
         return cls(**settings)
