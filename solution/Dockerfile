@@ -1,5 +1,5 @@
-FROM ghcr.io/astral-sh/uv:0.13.5 AS uv
-FROM python:3.13.17-slim-bookworm
+FROM ghcr.io/astral-sh/uv:0.13.12 AS uv
+FROM python:3.13.18-slim-bookworm
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \

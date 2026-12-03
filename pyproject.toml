@@ -1,7 +1,7 @@
 [project]
 name = "mle-mlops-project"
 version = "0.1.0"
-requires-python = ">=3.13.17"
+requires-python = ">=3.13.18"
 dependencies = [
     "click>=8.3.0",
     "dvc>=3.67.1",
@@ -29,15 +29,22 @@ dev = [
     # MLflow records pip's version when packaging the notebook model.
     "pip>=26.0",
     "pytest>=8.0",
+    "ruff>=0.17.6",
 ]
 
 [tool.rumdl]
 disable = ["MD013"]
 
 [tool.uv]
-required-version = ">=0.13.5"
+required-version = ">=0.13.12"
 # Apply certificate fixes without adding unused runtime packages.
 constraint-dependencies = ["certifi>=2026.10.19", "pip>=26.2.2"]
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -46,6 +53,6 @@ addopts = "--strict-markers"
 markers = [
     "unit: isolated transformations and configuration behavior",
     "integration: collaboration with files, subprocesses or external libraries",
-    "security: synthetic Git credential and TLS protections",
+    "security: credential/TLS boundaries, untrusted artifacts and information disclosure",
     "mlflow: MLflow run lifecycle and model artifact persistence",
 ]

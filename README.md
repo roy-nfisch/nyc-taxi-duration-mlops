@@ -50,11 +50,31 @@ and tracking files stay local; DVC metadata is version-controlled.
 ├── data/                  # Versioned .dvc metadata; parquet ignored
 ├── docs/                  # API, CI, retrieval and OpenShell guides
 ├── models/                # Generated model artifacts, ignored
+├── monitoring/            # Taxi Prometheus/Grafana configuration; outputs ignored
+├── Dockerfile
+├── Dockerfile.dockerignore
+├── docker-compose.yaml
 ├── scripts/               # CI orchestration and OpenShell Git/PR helpers
 ├── src/
 │   ├── __init__.py
-│   ├── api.py
-│   ├── schemas.py
+│   ├── fastapi/           # HTTP transport and launcher
+│   │   ├── __init__.py
+│   │   ├── __main__.py
+│   │   ├── app.py
+│   │   ├── schemas.py
+│   │   ├── ui.py           # Browser prediction form
+│   │   └── static/         # HTML, CSS and JavaScript assets
+│   ├── bootstrap/         # Local stack bootstrap and readiness
+│   │   ├── __init__.py
+│   │   └── monitoring.py
+│   ├── monitoring/        # Monitoring workflows and infrastructure adapters
+│   │   ├── __init__.py
+│   │   ├── cli.py
+│   │   ├── data.py
+│   │   ├── metrics.py
+│   │   ├── store.py
+│   │   ├── replay.py
+│   │   └── reporting.py
 │   ├── predictor.py
 │   ├── config.py
 │   ├── features.py
@@ -63,6 +83,8 @@ and tracking files stay local; DVC metadata is version-controlled.
 │   ├── tracking.py
 │   └── check_training.py
 ├── tests/
+│   ├── README.md          # Test conventions and verification commands
+│   ├── monitoring/
 │   ├── serving/
 │   ├── training/
 │   ├── ci/
@@ -78,8 +100,13 @@ and tracking files stay local; DVC metadata is version-controlled.
 └── README.md
 ```
 
-Taxi monitoring is the next implementation stage; its runtime components have
-not yet been added to the taxi application.
+Use the [prediction page](http://localhost:8000/) after starting the API or Compose
+stack; enter zone IDs and measured distance to receive a duration estimate. See
+the [API guide](docs/taxi-api.md) for request examples and hosting requirements.
+
+Run the taxi monitoring stack and historical replay with the
+[monitoring guide](docs/taxi-monitoring.md). It connects API metrics to
+Prometheus/Grafana and recorded inputs/predictions to Evidently reports.
 
 ## Project Flow
 
@@ -115,8 +142,8 @@ Grafana's initial local login is `admin` / `admin`. These services and default c
 
 ## Setup
 
-Use [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.5 or newer
-and Python 3.13.17 or a newer 3.13 patch release, as defined in
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.12 or newer
+and Python 3.13.18 or a newer 3.13 patch release, as defined in
 [`.python-version`](.python-version).
 
 Rebuild existing Docker images with `--pull --no-cache` after this update
@@ -278,7 +305,7 @@ green on an earlier revision; confirm the latest checks in GitHub before merging
 Serve the saved model with FastAPI using `.env` settings:
 
 ```sh
-uv run --locked python -m src.api --env-file .env
+uv run --locked python -m src.fastapi --env-file .env
 ```
 
 See [API setup and requests](docs/taxi-api.md) for required settings, the prediction
@@ -309,3 +336,5 @@ run the relevant training and tracking tests.
 - [Evidently Reports](https://docs.evidentlyai.com/docs/library/report): Compare reference and current datasets and export reports.
 - [Prometheus Overview](https://prometheus.io/docs/introduction/overview/): Understand metric scraping, time series, and PromQL queries.
 - [Grafana Provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/): Load data sources and dashboards from version-controlled files.
+
+Test organization, annotations and style checks are described in [tests/README.md](tests/README.md).

@@ -1,5 +1,6 @@
 """Load, validate and reuse the saved taxi duration pipeline."""
 
+import hashlib
 import math
 from pathlib import Path
 from typing import Protocol
@@ -12,7 +13,7 @@ from sklearn.utils.validation import check_is_fitted
 import skops.io
 
 from src.features import DISTANCE_COLUMN, LOCATION_COLUMNS, is_supported_feature
-from src.schemas import PredictionRequest
+from src.fastapi.schemas import PredictionRequest
 
 
 class Predictor(Protocol):
@@ -51,6 +52,7 @@ class TaxiPredictor:
         if not np.isfinite(regressor.coef_).all() or not math.isfinite(float(regressor.intercept_)):
             raise ValueError('Saved regressor parameters must be finite.')
         self.model = model
+        self.model_sha256: str | None = None
 
     @classmethod
     def from_artifact(cls, path: Path) -> 'TaxiPredictor':
@@ -59,7 +61,10 @@ class TaxiPredictor:
         Missing, corrupt or incompatible artifacts fail application startup.
         No training, network retrieval or model registration occurs here.
         """
-        return cls(skops.io.load(path))
+        payload = path.read_bytes()
+        predictor = cls(skops.io.loads(payload))
+        predictor.model_sha256 = hashlib.sha256(payload).hexdigest()
+        return predictor
 
     def predict(self, request: PredictionRequest) -> float:
         """Return one finite prediction in minutes using the existing fitted state."""

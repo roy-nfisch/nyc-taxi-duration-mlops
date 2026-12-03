@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taxi duration · Prediction</title>
+  <link rel="stylesheet" href="./ui/prediction.css">
+  <script src="./ui/prediction.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="brand">Taxi duration</span>
+      <a href="./docs">API documentation ↗</a>
+    </header>
+    <section class="introduction">
+      <h1>A trip, three inputs.<br><span>One duration estimate.</span></h1>
+      <p>Estimate the duration of a completed NYC taxi trip.</p>
+    </section>
+    <div class="workspace">
+      <form id="prediction-form">
+        <h2>Trip details</h2>
+        <label for="pickup">Pickup zone</label>
+        <select id="pickup" name="PULocationID" data-default-zone="42" required>
+          <option value="">Select a taxi zone</option>
+        </select>
+        <label for="dropoff">Drop-off zone</label>
+        <select id="dropoff" name="DOLocationID" data-default-zone="43" required>
+          <option value="">Select a taxi zone</option>
+        </select>
+        <label for="distance">Measured distance <span>(miles)</span></label>
+        <input id="distance" name="trip_distance" type="number" min="0" step="any" value="2.5" required aria-describedby="distance-note">
+        <p class="note" id="distance-note">Historical replay uses distance measured after the trip.</p>
+        <button id="submit" type="submit">Predict duration</button>
+      </form>
+      <section class="result" aria-labelledby="result-title">
+        <h2 id="result-title">Estimated duration</h2>
+        <div class="reading">
+          <span id="prediction" class="duration">—</span>
+          <span class="unit">minutes</span>
+        </div>
+        <p id="status" role="status" aria-live="polite">Submit the trip details to see a prediction.</p>
+        <p id="error" role="alert" hidden></p>
+        <p class="footnote">Unusual trips can produce unreliable estimates. The page shows a duration
+          only when the model returns a positive value.</p>
+      </section>
+    </div>
+  </main>
+  <!-- NYC TLC Taxi Zone Lookup Table: https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page -->
+  <template id="taxi-zone-options">
+    <optgroup label="Airports">
+      <option value="132">JFK Airport (132)</option>
+      <option value="138">LaGuardia Airport (138)</option>
+      <option value="1" data-dropoff-only>Newark Airport (1)</option>
+    </optgroup>
+    <optgroup label="Bronx">
+      <option value="3">Allerton/Pelham Gardens (3)</option>
+      <option value="18">Bedford Park (18)</option>
+      <option value="20">Belmont (20)</option>
+      <option value="31">Bronx Park (31)</option>
+      <option value="32">Bronxdale (32)</option>
+      <option value="46">City Island (46)</option>
+      <option value="47">Claremont/Bathgate (47)</option>
+      <option value="51">Co-Op City (51)</option>
+      <option value="58">Country Club (58)</option>
+      <option value="59">Crotona Park (59)</option>
+      <option value="60">Crotona Park East (60)</option>
+      <option value="69">East Concourse/Concourse Village (69)</option>
+      <option value="78">East Tremont (78)</option>
+      <option value="81">Eastchester (81)</option>
+      <option value="94">Fordham South (94)</option>
+      <option value="119">Highbridge (119)</option>
+      <option value="126">Hunts Point (126)</option>
+      <option value="136">Kingsbridge Heights (136)</option>
+      <option value="147">Longwood (147)</option>
+      <option value="159">Melrose South (159)</option>
+      <option value="167">Morrisania/Melrose (167)</option>
+      <option value="168">Mott Haven/Port Morris (168)</option>
+      <option value="169">Mount Hope (169)</option>
+      <option value="174">Norwood (174)</option>
+      <option value="182">Parkchester (182)</option>
+      <option value="183">Pelham Bay (183)</option>
+      <option value="184">Pelham Bay Park (184)</option>
+      <option value="185">Pelham Parkway (185)</option>
+      <option value="199">Rikers Island (199)</option>
+      <option value="200">Riverdale/North Riverdale/Fieldston (200)</option>
+      <option value="208">Schuylerville/Edgewater Park (208)</option>
+      <option value="212">Soundview/Bruckner (212)</option>
+      <option value="213">Soundview/Castle Hill (213)</option>
+      <option value="220">Spuyten Duyvil/Kingsbridge (220)</option>
+      <option value="235">University Heights/Morris Heights (235)</option>
+      <option value="240">Van Cortlandt Park (240)</option>
+      <option value="241">Van Cortlandt Village (241)</option>
+      <option value="242">Van Nest/Morris Park (242)</option>
+      <option value="247">West Concourse (247)</option>
+      <option value="248">West Farms/Bronx River (248)</option>
+      <option value="250">Westchester Village/Unionport (250)</option>
+      <option value="254">Williamsbridge/Olinville (254)</option>
+      <option value="259">Woodlawn/Wakefield (259)</option>
+    </optgroup>
+    <optgroup label="Brooklyn">
+      <option value="11">Bath Beach (11)</option>
+      <option value="14">Bay Ridge (14)</option>
+      <option value="17">Bedford (17)</option>
+      <option value="21">Bensonhurst East (21)</option>
+      <option value="22">Bensonhurst West (22)</option>
+      <option value="25">Boerum Hill (25)</option>
+      <option value="26">Borough Park (26)</option>
+      <option value="29">Brighton Beach (29)</option>
+      <option value="33">Brooklyn Heights (33)</option>
+      <option value="34">Brooklyn Navy Yard (34)</option>
+      <option value="35">Brownsville (35)</option>
+      <option value="36">Bushwick North (36)</option>
+      <option value="37">Bushwick South (37)</option>
+      <option value="39">Canarsie (39)</option>
+      <option value="40">Carroll Gardens (40)</option>
+      <option value="49">Clinton Hill (49)</option>
+      <option value="52">Cobble Hill (52)</option>
+      <option value="54">Columbia Street (54)</option>
+      <option value="55">Coney Island (55)</option>
+      <option value="61">Crown Heights North (61)</option>
+      <option value="62">Crown Heights South (62)</option>
+      <option value="63">Cypress Hills (63)</option>
+      <option value="65">Downtown Brooklyn/MetroTech (65)</option>
+      <option value="66">DUMBO/Vinegar Hill (66)</option>
+      <option value="67">Dyker Heights (67)</option>
+      <option value="71">East Flatbush/Farragut (71)</option>
+      <option value="72">East Flatbush/Remsen Village (72)</option>
+      <option value="76">East New York (76)</option>
+      <option value="77">East New York/Pennsylvania Avenue (77)</option>
+      <option value="80">East Williamsburg (80)</option>
+      <option value="85">Erasmus (85)</option>
+      <option value="89">Flatbush/Ditmas Park (89)</option>
+      <option value="91">Flatlands (91)</option>
+      <option value="97">Fort Greene (97)</option>
+      <option value="106">Gowanus (106)</option>
+      <option value="108">Gravesend (108)</option>
+      <option value="111">Green-Wood Cemetery (111)</option>
+      <option value="112">Greenpoint (112)</option>
+      <option value="123">Homecrest (123)</option>
+      <option value="133">Kensington (133)</option>
+      <option value="149">Madison (149)</option>
+      <option value="150">Manhattan Beach (150)</option>
+      <option value="154">Marine Park/Floyd Bennett Field (154)</option>
+      <option value="155">Marine Park/Mill Basin (155)</option>
+      <option value="165">Midwood (165)</option>
+      <option value="177">Ocean Hill (177)</option>
+      <option value="178">Ocean Parkway South (178)</option>
+      <option value="181">Park Slope (181)</option>
+      <option value="189">Prospect Heights (189)</option>
+      <option value="190">Prospect Park (190)</option>
+      <option value="188">Prospect-Lefferts Gardens (188)</option>
+      <option value="195">Red Hook (195)</option>
+      <option value="210">Sheepshead Bay (210)</option>
+      <option value="217">South Williamsburg (217)</option>
+      <option value="222">Starrett City (222)</option>
+      <option value="225">Stuyvesant Heights (225)</option>
+      <option value="227">Sunset Park East (227)</option>
+      <option value="228">Sunset Park West (228)</option>
+      <option value="255">Williamsburg (North Side) (255)</option>
+      <option value="256">Williamsburg (South Side) (256)</option>
+      <option value="257">Windsor Terrace (257)</option>
+    </optgroup>
+    <optgroup label="Manhattan">
+      <option value="4">Alphabet City (4)</option>
+      <option value="12">Battery Park (12)</option>
+      <option value="13">Battery Park City (13)</option>
+      <option value="24">Bloomingdale (24)</option>
+      <option value="41">Central Harlem (41)</option>
+      <option value="42">Central Harlem North (42)</option>
+      <option value="43">Central Park (43)</option>
+      <option value="45">Chinatown (45)</option>
+      <option value="48">Clinton East (48)</option>
+      <option value="50">Clinton West (50)</option>
+      <option value="68">East Chelsea (68)</option>
+      <option value="74">East Harlem North (74)</option>
+      <option value="75">East Harlem South (75)</option>
+      <option value="79">East Village (79)</option>
+      <option value="87">Financial District North (87)</option>
+      <option value="88">Financial District South (88)</option>
+      <option value="90">Flatiron (90)</option>
+      <option value="100">Garment District (100)</option>
+      <option value="103">Governor&#x27;s Island/Ellis Island/Liberty Island (103)</option>
+      <option value="104">Governor&#x27;s Island/Ellis Island/Liberty Island (104)</option>
+      <option value="105">Governor&#x27;s Island/Ellis Island/Liberty Island (105)</option>
+      <option value="107">Gramercy (107)</option>
+      <option value="113">Greenwich Village North (113)</option>
+      <option value="114">Greenwich Village South (114)</option>
+      <option value="116">Hamilton Heights (116)</option>
+      <option value="120">Highbridge Park (120)</option>
+      <option value="125">Hudson Sq (125)</option>
+      <option value="127">Inwood (127)</option>
+      <option value="128">Inwood Hill Park (128)</option>
+      <option value="137">Kips Bay (137)</option>
+      <option value="140">Lenox Hill East (140)</option>
+      <option value="141">Lenox Hill West (141)</option>
+      <option value="142">Lincoln Square East (142)</option>
+      <option value="143">Lincoln Square West (143)</option>
+      <option value="144">Little Italy/NoLiTa (144)</option>
+      <option value="148">Lower East Side (148)</option>
+      <option value="151">Manhattan Valley (151)</option>
+      <option value="152">Manhattanville (152)</option>
+      <option value="153">Marble Hill (153)</option>
+      <option value="158">Meatpacking/West Village West (158)</option>
+      <option value="161">Midtown Center (161)</option>
+      <option value="162">Midtown East (162)</option>
+      <option value="163">Midtown North (163)</option>
+      <option value="164">Midtown South (164)</option>
+      <option value="166">Morningside Heights (166)</option>
+      <option value="170">Murray Hill (170)</option>
+      <option value="186">Penn Station/Madison Sq West (186)</option>
+      <option value="194">Randalls Island (194)</option>
+      <option value="202">Roosevelt Island (202)</option>
+      <option value="209">Seaport (209)</option>
+      <option value="211">SoHo (211)</option>
+      <option value="224">Stuy Town/Peter Cooper Village (224)</option>
+      <option value="229">Sutton Place/Turtle Bay North (229)</option>
+      <option value="230">Times Sq/Theatre District (230)</option>
+      <option value="231">TriBeCa/Civic Center (231)</option>
+      <option value="232">Two Bridges/Seward Park (232)</option>
+      <option value="233">UN/Turtle Bay South (233)</option>
+      <option value="234">Union Sq (234)</option>
+      <option value="236">Upper East Side North (236)</option>
+      <option value="237">Upper East Side South (237)</option>
+      <option value="238">Upper West Side North (238)</option>
+      <option value="239">Upper West Side South (239)</option>
+      <option value="243">Washington Heights North (243)</option>
+      <option value="244">Washington Heights South (244)</option>
+      <option value="246">West Chelsea/Hudson Yards (246)</option>
+      <option value="249">West Village (249)</option>
+      <option value="261">World Trade Center (261)</option>
+      <option value="262">Yorkville East (262)</option>
+      <option value="263">Yorkville West (263)</option>
+    </optgroup>
+    <optgroup label="Queens">
+      <option value="7">Astoria (7)</option>
+      <option value="8">Astoria Park (8)</option>
+      <option value="9">Auburndale (9)</option>
+      <option value="10">Baisley Park (10)</option>
+      <option value="15">Bay Terrace/Fort Totten (15)</option>
+      <option value="16">Bayside (16)</option>
+      <option value="19">Bellerose (19)</option>
+      <option value="27">Breezy Point/Fort Tilden/Riis Beach (27)</option>
+      <option value="28">Briarwood/Jamaica Hills (28)</option>
+      <option value="30">Broad Channel (30)</option>
+      <option value="38">Cambria Heights (38)</option>
+      <option value="53">College Point (53)</option>
+      <option value="56">Corona (56)</option>
+      <option value="57">Corona (57)</option>
+      <option value="64">Douglaston (64)</option>
+      <option value="70">East Elmhurst (70)</option>
+      <option value="73">East Flushing (73)</option>
+      <option value="82">Elmhurst (82)</option>
+      <option value="83">Elmhurst/Maspeth (83)</option>
+      <option value="86">Far Rockaway (86)</option>
+      <option value="92">Flushing (92)</option>
+      <option value="93">Flushing Meadows-Corona Park (93)</option>
+      <option value="95">Forest Hills (95)</option>
+      <option value="96">Forest Park/Highland Park (96)</option>
+      <option value="98">Fresh Meadows (98)</option>
+      <option value="101">Glen Oaks (101)</option>
+      <option value="102">Glendale (102)</option>
+      <option value="117">Hammels/Arverne (117)</option>
+      <option value="121">Hillcrest/Pomonok (121)</option>
+      <option value="122">Hollis (122)</option>
+      <option value="124">Howard Beach (124)</option>
+      <option value="129">Jackson Heights (129)</option>
+      <option value="130">Jamaica (130)</option>
+      <option value="2">Jamaica Bay (2)</option>
+      <option value="131">Jamaica Estates (131)</option>
+      <option value="134">Kew Gardens (134)</option>
+      <option value="135">Kew Gardens Hills (135)</option>
+      <option value="139">Laurelton (139)</option>
+      <option value="145">Long Island City/Hunters Point (145)</option>
+      <option value="146">Long Island City/Queens Plaza (146)</option>
+      <option value="157">Maspeth (157)</option>
+      <option value="160">Middle Village (160)</option>
+      <option value="171">Murray Hill-Queens (171)</option>
+      <option value="173">North Corona (173)</option>
+      <option value="175">Oakland Gardens (175)</option>
+      <option value="179">Old Astoria (179)</option>
+      <option value="180">Ozone Park (180)</option>
+      <option value="191">Queens Village (191)</option>
+      <option value="192">Queensboro Hill (192)</option>
+      <option value="193">Queensbridge/Ravenswood (193)</option>
+      <option value="196">Rego Park (196)</option>
+      <option value="197">Richmond Hill (197)</option>
+      <option value="198">Ridgewood (198)</option>
+      <option value="201">Rockaway Park (201)</option>
+      <option value="203">Rosedale (203)</option>
+      <option value="205">Saint Albans (205)</option>
+      <option value="207">Saint Michaels Cemetery/Woodside (207)</option>
+      <option value="215">South Jamaica (215)</option>
+      <option value="216">South Ozone Park (216)</option>
+      <option value="218">Springfield Gardens North (218)</option>
+      <option value="219">Springfield Gardens South (219)</option>
+      <option value="223">Steinway (223)</option>
+      <option value="226">Sunnyside (226)</option>
+      <option value="252">Whitestone (252)</option>
+      <option value="253">Willets Point (253)</option>
+      <option value="258">Woodhaven (258)</option>
+      <option value="260">Woodside (260)</option>
+    </optgroup>
+    <optgroup label="Staten Island">
+      <option value="5">Arden Heights (5)</option>
+      <option value="6">Arrochar/Fort Wadsworth (6)</option>
+      <option value="23">Bloomfield/Emerson Hill (23)</option>
+      <option value="44">Charleston/Tottenville (44)</option>
+      <option value="84">Eltingville/Annadale/Prince&#x27;s Bay (84)</option>
+      <option value="99">Freshkills Park (99)</option>
+      <option value="109">Great Kills (109)</option>
+      <option value="110">Great Kills Park (110)</option>
+      <option value="115">Grymes Hill/Clifton (115)</option>
+      <option value="118">Heartland Village/Todt Hill (118)</option>
+      <option value="156">Mariners Harbor (156)</option>
+      <option value="172">New Dorp/Midland Beach (172)</option>
+      <option value="176">Oakwood (176)</option>
+      <option value="187">Port Richmond (187)</option>
+      <option value="204">Rossville/Woodrow (204)</option>
+      <option value="206">Saint George/New Brighton (206)</option>
+      <option value="214">South Beach/Dongan Hills (214)</option>
+      <option value="221">Stapleton (221)</option>
+      <option value="245">West Brighton (245)</option>
+      <option value="251">Westerleigh (251)</option>
+    </optgroup>
+    <optgroup label="Other locations">
+      <option value="264" disabled>Unknown location (264)</option>
+      <option value="265" disabled>Outside NYC (265)</option>
+    </optgroup>
+  </template>
+</body>
+</html>

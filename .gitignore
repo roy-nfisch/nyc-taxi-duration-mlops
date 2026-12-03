@@ -181,3 +181,6 @@ cython_debug/
 /.dvc/cache/
 /.dvc/tmp/
 /models/*.skops
+
+# Generated monitoring records, replay evidence and reports
+/monitoring/output/

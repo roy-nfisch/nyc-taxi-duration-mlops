@@ -3,6 +3,7 @@
 Treat this as a software engineering project that ships a model. Keep the code small, readable, and repeatable.
 
 - Verify the taxi notebook baseline before refactoring. Keep training, serving, and monitoring separate, with clear inputs and outputs. Use classes where they clarify responsibilities or own state; use functions for simple transformations.
+- Use the newest stable Docker image versions when adding or updating the stack. Verify official release information, pin explicit version tags, and keep taxi/reference images, Python settings and CI tooling aligned. Keep the Python image in the declared project series; validate lockfile and model compatibility when upgrading that series. Do not silently retain outdated pins or select prereleases.
 - Use the locked Python environment locally and in CI. Track training data with DVC and record training settings, metrics, and model artifacts in MLflow. Keep credentials and generated artifacts out of Git.
 - Verify each handoff: train from the versioned data, load the saved model, make a real API request, and check that the request reaches monitoring. Service health, data drift, and model accuracy are different checks.
 - Describe the taxi demo as historical replay: measured trip distance is not available at pickup. Keep the Iris reference separate from the taxi implementation.
@@ -20,6 +21,8 @@ Treat this as a software engineering project that ships a model. Keep the code s
 
 ## Python design and testing
 
+- Use native pytest functions, function-scoped fixtures, tmp_path, plain assertions and pytest.raises/approx. Parametrize independent cases; keep sequential calls together when ordering is the behavior. Run Ruff checks/formatting on tests and keep imports at module scope.
+- Give every test function or method a concise one- or two-line docstring describing the behavior and expected outcome.
 - Apply real pytest category annotations directly to each test function or method so every test shows its classification. Register markers in pyproject.toml and select with `-m`. Give each test a unit or integration marker. Mark security and MLflow checks explicitly. Keep descriptive test names.
 - Classify isolated transformations and in-memory configuration checks as unit tests. Classify filesystem, CLI, serialization and tracking-store checks as integration tests.
 - Load non-secret deployment settings from .env, process variables or explicit CLI options at the application boundary. Keep .env and local variants ignored; track .env.example. Require configured input/output paths and keep real credentials in OpenShell providers.

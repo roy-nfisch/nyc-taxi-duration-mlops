@@ -1,0 +1,75 @@
+x-taxi-runtime: &taxi-runtime
+  build: .
+  image: taxi-api:local
+  env_file:
+    - path: .env.example
+      format: raw
+    - path: .env
+      required: false
+      format: raw
+  volumes:
+    - ./models:/app/models:ro
+    - ./data:/app/data:ro
+    - taxi-output:/app/monitoring/output
+
+services:
+  api:
+    <<: *taxi-runtime
+    environment:
+      TAXI_API_HOST: 0.0.0.0
+      TAXI_API_PORT: '8000'
+    ports: ['127.0.0.1:${TAXI_API_PORT:-8000}:8000']
+    healthcheck:
+      test: ['CMD', '/app/.venv/bin/python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  bootstrap:
+    <<: *taxi-runtime
+    command: ['uv', 'run', '--no-sync', 'python', '-m', 'src.bootstrap.monitoring']
+    environment:
+      TAXI_REPLAY_URL: http://api:8000
+      TAXI_PROMETHEUS_URL: http://prometheus:9090
+      TAXI_GRAFANA_URL: http://grafana:3000
+      TAXI_REPORT_HOST: 0.0.0.0
+      TAXI_REPORT_PORT: '8080'
+      TAXI_BOOTSTRAP_TIMEOUT_SECONDS: '${TAXI_BOOTSTRAP_TIMEOUT_SECONDS:-${TAXI_STARTUP_TIMEOUT_SECONDS:-120}}'
+    depends_on:
+      api:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+      grafana:
+        condition: service_started
+    ports: ['127.0.0.1:${TAXI_REPORT_PORT:-8081}:8080']
+    healthcheck:
+      test: ['CMD', '/app/.venv/bin/python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=2)"]
+      start_period: "${TAXI_BOOTSTRAP_GRACE_PERIOD:-${TAXI_STARTUP_GRACE_PERIOD:-15m}}"
+      interval: 5s
+      timeout: 3s
+      retries: 6
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command: ['--config.file=/etc/prometheus/prometheus.yaml']
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ['127.0.0.1:${PROMETHEUS_PORT:-9090}:9090']
+    volumes:
+      - ./monitoring/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus-data:/prometheus
+  grafana:
+    image: grafana/grafana:13.3.2
+    depends_on: [prometheus]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    ports: ['127.0.0.1:${GRAFANA_PORT:-3000}:3000']
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+volumes:
+  taxi-output:
+  prometheus-data:
+  grafana-data:
