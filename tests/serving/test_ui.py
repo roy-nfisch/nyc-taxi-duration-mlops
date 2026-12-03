@@ -27,6 +27,16 @@ def test_prediction_page_and_assets_work_outside_project_directory(
         assert page.headers["content-type"].startswith("text/html")
         assert 'id="prediction-form"' in page.text
         assert "Historical replay" in page.text
+        assert (
+            '<select id="pickup" name="PULocationID" data-default-zone="42"'
+            in page.text
+        )
+        assert (
+            '<select id="dropoff" name="DOLocationID" data-default-zone="43"'
+            in page.text
+        )
+        assert '<option value="42">Central Harlem North (42)</option>' in page.text
+        assert '<option value="43">Central Park (43)</option>' in page.text
         for asset, content_type in [
             ("prediction.js", "javascript"),
             ("prediction.css", "text/css"),
@@ -61,7 +71,8 @@ def test_ui_does_not_expose_files_outside_packaged_assets(tmp_path):
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    "mode", ["success", "invalid", "server-error", "network", "malformed"]
+    "mode",
+    ["success", "changed-zones", "invalid", "server-error", "network", "malformed"],
 )
 def test_prediction_form_request_and_feedback(mode):
     """Exercise the shipped JavaScript with a DOM harness and an observable network boundary."""
@@ -81,16 +92,21 @@ def test_prediction_form_request_and_feedback(mode):
     if mode == "invalid":
         assert output["calls"] == []
     else:
+        pickup, dropoff = (74, 75) if mode == "changed-zones" else (42, 43)
         assert output["calls"] == [
             {
                 "url": "./predict",
                 "method": "POST",
                 "headers": {"Content-Type": "application/json"},
                 "busy": True,
-                "trip": {"PULocationID": 42, "DOLocationID": 43, "trip_distance": 2.5},
+                "trip": {
+                    "PULocationID": pickup,
+                    "DOLocationID": dropoff,
+                    "trip_distance": 2.5,
+                },
             }
         ]
-    if mode == "success":
+    if mode in {"success", "changed-zones"}:
         assert output["prediction"] == "12.5"
         assert output["errorHidden"] is True
     else:

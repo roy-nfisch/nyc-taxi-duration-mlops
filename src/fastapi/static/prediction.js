@@ -5,14 +5,22 @@ const button = document.getElementById("submit");
 const prediction = document.getElementById("prediction");
 const status = document.getElementById("status");
 const error = document.getElementById("error");
+const pickup = document.getElementById("pickup");
+const dropoff = document.getElementById("dropoff");
+const zoneOptions = document.getElementById("taxi-zone-options");
+
+for (const select of [pickup, dropoff]) {
+  select.append(zoneOptions.content.cloneNode(true));
+  select.value = select.dataset.defaultZone;
+}
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (button.disabled || !form.reportValidity()) return;
 
   const trip = {
-    PULocationID: Number(document.getElementById("pickup").value),
-    DOLocationID: Number(document.getElementById("dropoff").value),
+    PULocationID: Number(pickup.value),
+    DOLocationID: Number(dropoff.value),
     trip_distance: Number(document.getElementById("distance").value),
   };
   error.hidden = true;

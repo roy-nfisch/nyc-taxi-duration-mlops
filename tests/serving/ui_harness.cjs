@@ -8,8 +8,11 @@ for (const id of ["prediction-form", "submit", "prediction", "status", "error", 
     reportValidity: () => true, setAttribute() {}, removeAttribute() {},
     addEventListener(event, callback) { this.callback = callback; }};
 }
-elements.pickup.value = mode === "invalid" ? "0" : "42";
-elements.dropoff.value = "43";
+elements["taxi-zone-options"] = { content: { cloneNode: () => ({}) } };
+for (const [id, defaultZone] of [["pickup", "42"], ["dropoff", "43"]]) {
+  elements[id].dataset = { defaultZone };
+  elements[id].append = () => {};
+}
 elements.distance.value = "2.5";
 const calls = [];
 const context = {document: {getElementById: (id) => elements[id]},
@@ -25,6 +28,11 @@ const context = {document: {getElementById: (id) => elements[id]},
 vm.createContext(context);
 vm.runInContext(fs.readFileSync("src/fastapi/static/prediction.js", "utf8"), context);
 (async () => {
+  if (mode === "invalid") elements.pickup.value = "";
+  if (mode === "changed-zones") {
+    elements.pickup.value = "74";
+    elements.dropoff.value = "75";
+  }
   await elements["prediction-form"].callback({preventDefault() {}});
   console.log(JSON.stringify({calls, prediction: elements.prediction.textContent,
     error: elements.error.textContent, errorHidden: elements.error.hidden,
