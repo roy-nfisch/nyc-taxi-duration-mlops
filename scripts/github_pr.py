@@ -3,7 +3,8 @@
 
 Uses OpenShell's GITHUB_TOKEN placeholder, never a real token or gh login cache.
 pr-list reads open PRs; pr-create requires reviewed head/base/title/body-file.
-Only the fixed repository's REST pulls collection is used, not GraphQL.
+pr-edit changes only the title/body of a numbered open PR.
+Only the fixed repository's REST pulls routes are used, not GraphQL.
 Diagnostics go to stderr. --verbose enables timing and isolation details.
 Credentials, request bodies and raw GitHub responses are never logged.
 """
@@ -102,10 +103,12 @@ def branch(value: str) -> str:
 def parse_arguments(argv=None):
     """Validate command arguments before accessing credentials or GitHub."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['pr-list', 'pr-create'])
+    parser.add_argument('command', choices=['pr-list', 'pr-create', 'pr-edit'])
     parser.add_argument('--head', type=branch)
     parser.add_argument('--base', type=branch)
     parser.add_argument('--title')
+    parser.add_argument('--number', type=int, help='Open PR number for pr-edit')
+    parser.add_argument('--details', action='store_true', help='Print PR titles and bodies for pr-list')
     parser.add_argument('--body-file', type=Path)
     parser.add_argument('--verbose', action='store_true', help='Include safe diagnostic timing on stderr')
     args = parser.parse_args(argv)
@@ -114,6 +117,15 @@ def parse_arguments(argv=None):
             parser.error('pr-create needs --head, --base, --title and --body-file')
         if args.head == args.base:
             parser.error('Head and base must differ.')
+    if args.command == 'pr-edit':
+        if args.number is None or args.number < 1 or not args.title or args.body_file is None:
+            parser.error('pr-edit needs a positive --number, --title and --body-file')
+        if args.head is not None or args.base is not None:
+            parser.error('pr-edit cannot change head or base')
+    elif args.number is not None:
+        parser.error('--number is only supported by pr-edit')
+    if args.details and args.command != 'pr-list':
+        parser.error('--details is only supported by pr-list')
     return parser, args
 
 
@@ -147,13 +159,30 @@ def pulls_endpoint(args: argparse.Namespace) -> str:
     return ENDPOINT + '?' + urlencode(query)
 
 
-def creation_payload(args: argparse.Namespace, parser: argparse.ArgumentParser) -> dict[str, str]:
+def description_body(args: argparse.Namespace, parser: argparse.ArgumentParser) -> str:
     """Read the reviewed description without logging its content or path."""
     if args.body_file.stat().st_size > 65536:
         parser.error('PR description exceeds 64 KiB.')
     body = args.body_file.read_text(encoding='utf-8')
     LOGGER.debug('Reviewed PR description loaded within the 64 KiB limit.')
-    return {'head': args.head, 'base': args.base, 'title': args.title, 'body': body}
+    return body
+
+
+def creation_payload(args: argparse.Namespace, parser: argparse.ArgumentParser) -> dict[str, str]:
+    """Build the reviewed creation payload with explicit branch names."""
+    return {'head': args.head, 'base': args.base, 'title': args.title,
+            'body': description_body(args, parser)}
+
+
+def edit_pull_request(env, args: argparse.Namespace, parser: argparse.ArgumentParser, prs) -> None:
+    """Edit only title/body on a numbered open PR in the fixed repository."""
+    if not any(pr['number'] == args.number for pr in prs):
+        parser.error('Open PR not found in the returned list; no edit attempted')
+    payload = {'title': args.title, 'body': description_body(args, parser)}
+    updated = api(env, 'PATCH', f'{ENDPOINT}/{args.number}', payload)
+    if updated.get('number') != args.number or any(updated.get(key) != value for key, value in payload.items()):
+        raise RuntimeError('PR edit response did not confirm the requested title and body.')
+    print(f'Updated PR: {updated["html_url"]}')
 
 
 def recover_creation(env, endpoint, error) -> None:
@@ -196,7 +225,12 @@ def main(argv=None) -> int:
         endpoint = pulls_endpoint(args)
         prs = api(env, 'GET', endpoint)
         LOGGER.info('Open PR lookup returned %d result(s).', len(prs))
-        if args.command == 'pr-list':
+        if args.command == 'pr-edit':
+            edit_pull_request(env, args, parser, prs)
+        elif args.command == 'pr-list' and args.details:
+            print(json.dumps([{key: pr.get(key) for key in ('number', 'title', 'body', 'html_url')}
+                              for pr in prs], indent=2))
+        elif args.command == 'pr-list':
             for pr in prs:
                 print(f'#{pr["number"]} {pr["html_url"]}')
             print(f'Open PRs returned: {len(prs)} (up to 100; use --head/--base to narrow).')

@@ -26,7 +26,9 @@ Fine-grained tokens → Generate new token**.
 
 - Select the correct resource owner and **Only select repositories → mle-mlops-project**.
 - Set an expiry and **Repository permissions → Contents → Read and write**.
-- Do not add Workflows or administrative permissions for ordinary Git pushes.
+- Workflow-file updates need additional permission, explicitly enabled by the
+  developer for this project. See the recorded capabilities below. Ordinary
+  source pushes do not require that additional permission.
 - Protect `main` through the repository's **Settings → Rules → Rulesets**:
   intended PR checks/review, no force pushes/deletions, and reviewed bypass rights.
   A token acts as its owner; a bypass-capable account can bypass rules too.
@@ -36,6 +38,32 @@ Fine-grained tokens → Generate new token**.
 Use a separate private scratch repository/token for initial acceptance before
 the real repository. Read success on a public repository does not prove token
 authentication. Do not put the token in chat, the VM clipboard or a source file.
+
+### Permissions enabled for this project
+
+The developer enabled the following capabilities on the Mac-held GitHub token:
+
+| Capability | Fine-grained permission name | Observed evidence |
+|---|---|---|
+| Read and push repository contents | Contents: Read and write | Authenticated fetches and branch pushes succeeded |
+| List and create pull requests | Pull requests: Read and write | Scripted PR creation succeeded, including PR #5 |
+| Create or update workflow files | Workflows: Read and write | The developer enabled workflow permission after GitHub rejected the CI push; the same commit then pushed successfully |
+
+These are recorded capabilities, not an inspection of the token settings page.
+The exact token type, complete scope list, expiry and repository selection have
+not been independently inspected. For a classic PAT, GitHub's rejection named
+missing `workflow` scope; classic scope names differ from the fine-grained
+permission names shown above. Never put the token value in this document.
+
+Token permissions and OpenShell request rules are separate. Updating token
+permission does not add commands to the helper or allow new API paths.
+The script supports Git transport, PR listing/creation and a
+`pr-edit` command for title/body changes, but its edit request failed and
+has not been verified through OpenShell. There is still no Actions-status
+command. The documented API grant covers the repository's `/pulls` collection. Reading workflow runs/jobs would require a reviewed script
+extension and corresponding read-only OpenShell API rules. Whether the current
+token already permits those reads remains unverified. Workflow-file write
+permission alone does not demonstrate that the complete access path works.
 
 ## 2. Mac terminal: stage, lint and import the scoped profile
 
@@ -257,10 +285,11 @@ The setup branch histories have been reconciled, and the helper and its tests
 are published in PR #2. For future work, inspect unexpected divergence before
 integrating changes and preserve existing worktree edits.
 Review all new commits for secrets, including ones absent from the final diff.
-Then open `roy-nfisch/mle-mlops-project` in GitHub's browser and create a PR for
-the pushed branch. No plugin/API write permission is needed. Review/merge remains
-a separate decision. If a Contents-only token refuses workflow-file changes,
-stop for separate review—do not automatically add Workflows write permission.
+Create a PR through the approved script after the developer explicitly requests
+publication; see the scripted PR instructions below. Review/merge remains a
+separate decision. If a token refuses workflow-file changes, stop and report the
+error. The developer explicitly enabled workflow permission for this project;
+never broaden it automatically.
 DVC/LFS storage needs its own approved scope.
 
 ## Verification and status
@@ -309,3 +338,19 @@ sh scripts/git-with-openshell.sh pr-create --head codex/your-branch --base main 
 The wrapper uses `gh api` with REST, not `gh pr create` (which can need GraphQL and additional routes). It ignores local gh accounts, accepts only the OpenShell placeholder, keeps verified TLS, checks for an existing PR, and never automatically repeats an uncertain POST. No `gh auth login` is needed inside the VM. After a rebuild, reinstall the reviewed gh release and retain the profile’s exact binary path.
 
 Acceptance: gh 2.106.0 installed from the official ARM64 release with its published checksum verified. OpenShell applied the scoped profile. The initial GitHub HTTP 403 was resolved after the developer updated the token permission. Scripted PR listing and Git ls-remote both succeeded. Synthetic security checks passed (13 tests and 9 subtests). No PR was created during setup; actual creation remains a separate publication action.
+
+
+### PR metadata editing
+
+The helper provides `pr-list --details` for title/body inspection and
+`pr-edit --number NUMBER --title TITLE --body-file FILE` for an explicitly
+requested title/body update. The edit operation uses PATCH on the fixed
+repository's `/pulls/NUMBER` endpoint, cannot change branches or merge a PR,
+and is never automatically retried. Synthetic tests pass.
+
+Reading PR details succeeded. The first PR #5 edit failed with
+`GitHub PATCH failed (gh exit 1)`; the failure did not expose raw API output.
+The documented Mac-managed API allowlist currently covers GET/POST on the pulls
+collection, so a scoped PATCH grant for the target PR would be needed for
+editing. No policy rule was changed from the VM. PR #5's requested title/body
+update remains unapplied.
