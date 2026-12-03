@@ -75,6 +75,7 @@ and tracking files stay local; DVC metadata is version-controlled.
 │   ├── tracking.py
 │   └── check_training.py
 ├── tests/
+│   ├── README.md          # Test conventions and verification commands
 │   ├── monitoring/
 │   ├── serving/
 │   ├── training/
@@ -323,3 +324,5 @@ run the relevant training and tracking tests.
 - [Evidently Reports](https://docs.evidentlyai.com/docs/library/report): Compare reference and current datasets and export reports.
 - [Prometheus Overview](https://prometheus.io/docs/introduction/overview/): Understand metric scraping, time series, and PromQL queries.
 - [Grafana Provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/): Load data sources and dashboards from version-controlled files.
+
+Test organization, annotations and style checks are described in [tests/README.md](tests/README.md).

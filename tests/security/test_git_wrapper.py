@@ -1,140 +1,202 @@
-"""Exercise the VM wrapper with fake Git; never contact a provider or GitHub."""
+"""Exercise the OpenShell wrapper with observable fake Git; no external calls."""
 
 import base64
 import json
-from pathlib import Path
 import subprocess
 import sys
-import tempfile
-import unittest
+from pathlib import Path
 
 import pytest
 
-
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "git-with-openshell.sh"
+SCRIPT = ROOT / "scripts/git-with-openshell.sh"
 PLACEHOLDER = "openshell:resolve:env:synthetic-test-only"
 URL = "https://github.com/roy-nfisch/mle-mlops-project.git/"
 TRACES = (
-    "GIT_TRACE", "GIT_TRACE_PACKET", "GIT_TRACE_CURL", "GIT_TRACE_CURL_NO_DATA",
-    "GIT_CURL_VERBOSE", "GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_TRACE2_PERF",
+    "GIT_TRACE",
+    "GIT_TRACE_PACKET",
+    "GIT_TRACE_CURL",
+    "GIT_TRACE_CURL_NO_DATA",
+    "GIT_CURL_VERBOSE",
+    "GIT_TRACE2",
+    "GIT_TRACE2_EVENT",
+    "GIT_TRACE2_PERF",
 )
 
 
-class GitWrapperTests(unittest.TestCase):
-    """Check credential rejection and Git invocation through the real shell entrypoint."""
-
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.bin = Path(self.temp.name)
-        fake_git = self.bin / "git"
-        fake_git.write_text(
-            f"#!{sys.executable}\n"
-            "import json, os, sys\n"
-            "print(json.dumps({'args': sys.argv[1:], 'env': dict(os.environ)}))\n"
-            "sys.exit(int(os.environ.get('FAKE_GIT_EXIT', '0')))\n"
-        )
-        fake_git.chmod(0o700)
-        self.set_os("Linux")
-        self.env = {
-            "PATH": f"{self.bin}:/usr/bin:/bin",
-            "GITHUB_TOKEN": PLACEHOLDER,
-            "GIT_SSL_CAINFO": "/synthetic/injected-ca.pem",
-            "GIT_SSL_NO_VERIFY": "false",
-            **dict.fromkeys(TRACES, "1"),
-        }
-
-    def set_os(self, name):
-        fake_uname = self.bin / "uname"
-        fake_uname.write_text(f"#!/bin/sh\nprintf '%s\\n' '{name}'\n")
-        fake_uname.chmod(0o700)
-
-    def run_wrapper(self, *args):
-        return subprocess.run(
-            ["/bin/sh", str(SCRIPT), *args], env=self.env,
-            capture_output=True, text=True, timeout=10,
-        )
-
-    @pytest.mark.integration
-    @pytest.mark.security
-    def test_missing_raw_and_empty_placeholders_never_invoke_git(self):
-        for token in (None, "synthetic-raw-token", "openshell:resolve:env:"):
-            with self.subTest(token=token):
-                if token is None:
-                    self.env.pop("GITHUB_TOKEN", None)
-                else:
-                    self.env["GITHUB_TOKEN"] = token
-                result = self.run_wrapper("fetch", "origin")
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
-                if token:
-                    self.assertNotIn(token, result.stderr)
-
-    @pytest.mark.integration
-    @pytest.mark.security
-    def test_scoped_auth_tls_ca_traces_and_argument_boundaries(self):
-        result = self.run_wrapper("push", "--push-option=review note", "origin", "feature/name:refs/heads/review")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stderr, "")
-        invocation = json.loads(result.stdout)
-        args, env = invocation["args"], invocation["env"]
-        self.assertEqual(args[-4:], ["push", "--push-option=review note", "origin", "feature/name:refs/heads/review"])
-        self.assertIn("credential.helper=", args)
-        self.assertIn("http.extraHeader=", args)
-        self.assertIn(f"http.{URL}.extraHeader=", args)
-        self.assertIn("http.sslVerify=true", args)
-        self.assertIn(f"http.{URL}.sslVerify=true", args)
-        header = next(a for a in args if "=Authorization: Basic " in a)
-        encoded = header.split("=Authorization: Basic ", 1)[1]
-        self.assertEqual(base64.b64decode(encoded).decode(), f"x-access-token:{PLACEHOLDER}")
-        self.assertNotIn("\n", encoded)
-        self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
-        self.assertEqual(env["GIT_SSL_CAINFO"], self.env["GIT_SSL_CAINFO"])
-        for key in (*TRACES, "GIT_SSL_NO_VERIFY"):
-            self.assertNotIn(key, env)
-
-    @pytest.mark.integration
-    @pytest.mark.security
-    def test_mac_and_unsupported_commands_are_rejected(self):
-        self.set_os("Darwin")
-        result = self.run_wrapper("fetch", "origin")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-        self.set_os("Linux")
-        for args in ((), ("-c", "http.sslVerify=false"), ("config", "--list")):
-            with self.subTest(args=args):
-                result = self.run_wrapper(*args)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
-
-    @pytest.mark.integration
-    @pytest.mark.security
-    def test_encoding_failure_never_invokes_git(self):
-        fake_base64 = self.bin / "base64"
-        fake_base64.write_text("#!/bin/sh\nexit 9\n")
-        fake_base64.chmod(0o700)
-        result = self.run_wrapper("fetch", "origin")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-
-    @pytest.mark.integration
-    @pytest.mark.security
-    def test_git_failure_is_preserved(self):
-        self.env["FAKE_GIT_EXIT"] = "17"
-        self.assertEqual(self.run_wrapper("fetch", "origin").returncode, 17)
-
-    @pytest.mark.integration
-    @pytest.mark.security
-    def test_unsafe_tls_override_never_invokes_git(self):
-        for value in ("1", "true", "yes"):
-            with self.subTest(value=value):
-                self.env["GIT_SSL_NO_VERIFY"] = value
-                result = self.run_wrapper("fetch", "origin")
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
-                self.assertIn("TLS", result.stderr)
+def set_platform(directory, name):
+    """Select the platform reported by the wrapper's isolated uname executable."""
+    executable = directory / "uname"
+    executable.write_text(f"#!/bin/sh\nprintf '%s\\n' '{name}'\n")
+    executable.chmod(0o700)
 
 
-if __name__ == "__main__":
-    unittest.main()
+@pytest.fixture
+def wrapper_environment(tmp_path):
+    """Provide synthetic credentials and fake Git that records every invocation."""
+    fake_git = tmp_path / "git"
+    fake_git.write_text(
+        f"#!{sys.executable}\n"
+        "import json, os, sys\n"
+        "from pathlib import Path\n"
+        "Path(os.environ['GIT_TEST_SENTINEL']).write_text('Git was invoked')\n"
+        "print(json.dumps({'args': sys.argv[1:], 'env': dict(os.environ)}))\n"
+        "sys.exit(int(os.environ.get('FAKE_GIT_EXIT', '0')))\n"
+    )
+    fake_git.chmod(0o700)
+    set_platform(tmp_path, "Linux")
+    return {
+        "PATH": f"{tmp_path}:/usr/bin:/bin",
+        "GITHUB_TOKEN": PLACEHOLDER,
+        "GIT_SSL_CAINFO": "/synthetic/injected-ca.pem",
+        "GIT_SSL_NO_VERIFY": "false",
+        "GIT_TEST_SENTINEL": str(tmp_path / "git-invoked"),
+        **dict.fromkeys(TRACES, "1"),
+    }
+
+
+def run_wrapper(environment, *args):
+    """Invoke the real shell wrapper using only the isolated test environment."""
+    return subprocess.run(
+        ["/bin/sh", str(SCRIPT), *args],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+
+def assert_git_was_not_invoked(result, environment):
+    """Distinguish a rejected request from a quiet fake Git invocation."""
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert not Path(environment["GIT_TEST_SENTINEL"]).exists()
+
+
+@pytest.mark.integration
+@pytest.mark.security
+@pytest.mark.parametrize(
+    "token",
+    [None, "synthetic-raw-token", "openshell:resolve:env:"],
+    ids=["missing", "raw-token", "empty-placeholder"],
+)
+def test_missing_raw_and_empty_placeholders_never_invoke_git(
+    wrapper_environment, token
+):
+    """Reject absent, raw and incomplete credential placeholders before invoking Git."""
+    if token is None:
+        wrapper_environment.pop("GITHUB_TOKEN")
+    else:
+        wrapper_environment["GITHUB_TOKEN"] = token
+
+    result = run_wrapper(wrapper_environment, "fetch", "origin")
+
+    assert_git_was_not_invoked(result, wrapper_environment)
+    if token:
+        assert token not in result.stderr
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_scoped_auth_tls_ca_traces_and_argument_boundaries(wrapper_environment):
+    """Scope authorization to the approved repository and preserve TLS and argument boundaries."""
+    result = run_wrapper(
+        wrapper_environment,
+        "push",
+        "--push-option=review note",
+        "origin",
+        "feature/name:refs/heads/review",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ""
+    assert Path(wrapper_environment["GIT_TEST_SENTINEL"]).is_file()
+    invocation = json.loads(result.stdout)
+    args, environment = invocation["args"], invocation["env"]
+    assert args[-4:] == [
+        "push",
+        "--push-option=review note",
+        "origin",
+        "feature/name:refs/heads/review",
+    ]
+    for setting in (
+        "credential.helper=",
+        "http.extraHeader=",
+        f"http.{URL}.extraHeader=",
+        "http.sslVerify=true",
+        f"http.{URL}.sslVerify=true",
+    ):
+        assert setting in args
+    headers = [arg for arg in args if "=Authorization: Basic " in arg]
+    assert len(headers) == 1
+    key, encoded = headers[0].split("=Authorization: Basic ", 1)
+    assert key == f"http.{URL}.extraHeader"
+    assert base64.b64decode(encoded).decode() == f"x-access-token:{PLACEHOLDER}"
+    assert "\n" not in encoded
+    assert environment["GIT_TERMINAL_PROMPT"] == "0"
+    assert environment["GIT_SSL_CAINFO"] == wrapper_environment["GIT_SSL_CAINFO"]
+    for key in (*TRACES, "GIT_SSL_NO_VERIFY"):
+        assert key not in environment
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_non_linux_platform_is_rejected(wrapper_environment, tmp_path):
+    """Reject execution on the Mac before invoking Git."""
+    set_platform(tmp_path, "Darwin")
+
+    result = run_wrapper(wrapper_environment, "fetch", "origin")
+
+    assert_git_was_not_invoked(result, wrapper_environment)
+
+
+@pytest.mark.integration
+@pytest.mark.security
+@pytest.mark.parametrize(
+    "arguments",
+    [(), ("-c", "http.sslVerify=false"), ("config", "--list")],
+    ids=["missing-operation", "git-option", "unsupported-operation"],
+)
+def test_unsupported_commands_are_rejected(wrapper_environment, arguments):
+    """Reject missing operations, Git option injection and unsupported operations."""
+    result = run_wrapper(wrapper_environment, *arguments)
+
+    assert_git_was_not_invoked(result, wrapper_environment)
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_encoding_failure_never_invokes_git(wrapper_environment, tmp_path):
+    """Stop before Git execution if synthetic credential encoding fails."""
+    fake_base64 = tmp_path / "base64"
+    fake_base64.write_text("#!/bin/sh\nexit 9\n")
+    fake_base64.chmod(0o700)
+
+    result = run_wrapper(wrapper_environment, "fetch", "origin")
+
+    assert_git_was_not_invoked(result, wrapper_environment)
+
+
+@pytest.mark.integration
+@pytest.mark.security
+def test_git_failure_is_preserved(wrapper_environment):
+    """Propagate the invoked Git command's failure status through the shell wrapper."""
+    wrapper_environment["FAKE_GIT_EXIT"] = "17"
+
+    result = run_wrapper(wrapper_environment, "fetch", "origin")
+
+    assert result.returncode == 17
+    assert Path(wrapper_environment["GIT_TEST_SENTINEL"]).is_file()
+
+
+@pytest.mark.integration
+@pytest.mark.security
+@pytest.mark.parametrize("value", ["1", "true", "yes"], ids=["numeric", "true", "yes"])
+def test_unsafe_tls_override_never_invokes_git(wrapper_environment, value):
+    """Reject an unsafe TLS override before executing Git."""
+    wrapper_environment["GIT_SSL_NO_VERIFY"] = value
+
+    result = run_wrapper(wrapper_environment, "fetch", "origin")
+
+    assert_git_was_not_invoked(result, wrapper_environment)
+    assert "TLS" in result.stderr

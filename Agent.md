@@ -20,6 +20,8 @@ Treat this as a software engineering project that ships a model. Keep the code s
 
 ## Python design and testing
 
+- Use native pytest functions, function-scoped fixtures, tmp_path, plain assertions and pytest.raises/approx. Parametrize independent cases; keep sequential calls together when ordering is the behavior. Run Ruff checks/formatting on tests and keep imports at module scope.
+- Give every test function or method a concise one- or two-line docstring describing the behavior and expected outcome.
 - Apply real pytest category annotations directly to each test function or method so every test shows its classification. Register markers in pyproject.toml and select with `-m`. Give each test a unit or integration marker. Mark security and MLflow checks explicitly. Keep descriptive test names.
 - Classify isolated transformations and in-memory configuration checks as unit tests. Classify filesystem, CLI, serialization and tracking-store checks as integration tests.
 - Load non-secret deployment settings from .env, process variables or explicit CLI options at the application boundary. Keep .env and local variants ignored; track .env.example. Require configured input/output paths and keep real credentials in OpenShell providers.
