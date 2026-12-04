@@ -132,8 +132,10 @@ See the [OpenShell 0.1.10 policy workflow](https://docs.nvidia.com/openshell/v0.
 
 ## Reproducibility limits
 
-The check verifies fresh curl retrieval. Direct DVC/Python transport and a
-clean CI runner still require verification. Use the approved curl acquisition
+Fresh curl retrieval was verified in OpenShell and on the clean hosted runner
+documented in the [CI evidence](demo-evidence.md#ci-tests-training-and-model-reload).
+That hosted result covers its recorded commit, not every later revision.
+Direct DVC/Python downloads remain unverified; use the approved curl acquisition
 step, or review the executable and requests needed by another transport. DVC
 metadata and the downloaded checksum must identify the same dataset before
 training.

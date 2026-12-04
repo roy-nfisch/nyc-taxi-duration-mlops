@@ -27,25 +27,27 @@ Speaker notes contain cues, sources and the limits of each claim.
 ## Audience pauses and animations
 
 Start the PPTX in **Slide Show**, not the editor. Click or press Right to reveal
-the next step. There is no automatic advance. Entrances use a short 0.3-second
-fade; the diagrams remain editable.
+the next step. There is no automatic slide advance. The final deck uses varied
+animation timings, not one fixed fade duration. The click counts below follow
+the saved PowerPoint animation sequence; rehearse it before presenting.
 
 | Slide | Pause and reveal |
 |---|---|
-| 2 | Introduce the taxi service directly. No audience question or animation. |
+| 2 | Five clicks introduce the service, example and inputs. No audience question. |
 | 3 | Three clicks add the training run, artifact and API, with their arrows. The explanation appears with the final step. |
-| 5 | Compare service health with sample drift. Click for the accuracy limitation. |
-| 6 | Summarize the MLOps work before introducing OpenShell. |
+| 4 | Two clicks introduce the model comparison and metric explanation. |
+| 5 | Four clicks compare service health with sample drift and explain the accuracy limitation. |
+| 6 | Five clicks summarize the MLOps work before introducing OpenShell. |
 | 7 | Orange development-environment divider. |
 | 8 | Four clicks introduce the permission choices. |
 | 9 | Three clicks reveal Mac, sandbox connection and the scope qualification. |
 | 10 | Five clicks add request, rule, destination, DENIED and the explanation below. |
-| 11 | Explain that we write, review and approve complete YAML policies, then apply and verify. |
-| 12 | Explain the YAML example: an allowed GET route for package metadata. The complete rule also limits the executable to uv. |
-| 13 | Explain the placeholder, gateway, GitHub and usable push permission. |
-| 14 | Explain what the sandbox protects and which risks still need review. |
-| 15 | Show the Codex/Tart client and OpenShell taxi sandbox. |
-| 16 | Invite thumbs up/down: are the controls worth the setup for a local hobby project? |
+| 11 | Six clicks explain writing, reviewing and approving complete YAML policies, then applying and verifying them. |
+| 12 | Two clicks explain the allowed GET route and executable scope in the YAML example. |
+| 13 | Five clicks explain the placeholder, gateway, GitHub and usable push permission. |
+| 14 | Nine clicks explain what the sandbox protects and which risks still need review. |
+| 15 | Six clicks show the Codex/Tart client and OpenShell taxi sandbox. |
+| 16 | Two clicks introduce the thumbs up/down choices: are the controls worth the setup for a local hobby project? |
 | 17 | Thank the audience. The official OpenShell mark opens its documentation. |
 
 ## When to use the backup slides
