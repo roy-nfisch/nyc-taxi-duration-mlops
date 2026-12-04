@@ -36,6 +36,8 @@ Matching saved-model predictions verifies a handoff, not general model quality.
 
 [View the CI results and monitoring screenshots](docs/demo-evidence.md).
 
+[Presentation and demo runbook](docs/presentations/presentation-runbook.md).
+
 ## Run locally
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.12 or
