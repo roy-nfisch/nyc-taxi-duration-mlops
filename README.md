@@ -268,6 +268,10 @@ and run status. The library functions remain available for explicit callers.
 
 ## Data and experiment tracking
 
+For MAE/RMSE results, a constant-duration baseline and inspection of large errors,
+see the [model evaluation](docs/model-evaluation.md). This diagnostic preserves
+the existing cleaning rules and does not replace the served model.
+
 Root-level DVC metadata tracks the taxi parquet. For fresh retrieval, follow
 [the checksum-verified download guide](docs/dataset-retrieval.md). The OpenShell
 rule permits curl access to the exact public file. Direct DVC/Python transport
