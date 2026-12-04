@@ -39,7 +39,7 @@ GIT_TERMINAL_PROMPT=0 git \
   -c credential.helper= \
   -c http.extraHeader= \
   -c http.sslVerify=true \
-  -c http.https://github.com/roy-nfisch/mle-mlops-project.git/.sslVerify=true \
-  -c http.https://github.com/roy-nfisch/mle-mlops-project.git/.extraHeader= \
-  -c "http.https://github.com/roy-nfisch/mle-mlops-project.git/.extraHeader=Authorization: Basic $auth" \
+  -c http.https://github.com/roy-nfisch/nyc-taxi-duration-mlops.git/.sslVerify=true \
+  -c http.https://github.com/roy-nfisch/nyc-taxi-duration-mlops.git/.extraHeader= \
+  -c "http.https://github.com/roy-nfisch/nyc-taxi-duration-mlops.git/.extraHeader=Authorization: Basic $auth" \
   "$@"
