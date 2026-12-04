@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/git-with-openshell.sh"
 PLACEHOLDER = "openshell:resolve:env:synthetic-test-only"
-URL = "https://github.com/roy-nfisch/mle-mlops-project.git/"
+URL = "https://github.com/roy-nfisch/nyc-taxi-duration-mlops.git/"
 TRACES = (
     "GIT_TRACE",
     "GIT_TRACE_PACKET",

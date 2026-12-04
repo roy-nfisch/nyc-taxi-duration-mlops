@@ -22,7 +22,7 @@ from time import perf_counter
 from urllib.parse import urlencode
 
 GH = '/sandbox/.local/bin/gh'
-REPO = 'roy-nfisch/mle-mlops-project'
+REPO = 'roy-nfisch/nyc-taxi-duration-mlops'
 ENDPOINT = f'repos/{REPO}/pulls'
 LOGGER = logging.getLogger(__name__)
 

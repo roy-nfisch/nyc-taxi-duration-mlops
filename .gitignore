@@ -162,6 +162,7 @@ cython_debug/
 
 # Notebook downloads stay local; DVC metadata must remain versionable.
 /data/*.parquet
+/data/*.parquet.part
 
 # Local MLflow artifacts
 /mlruns/
