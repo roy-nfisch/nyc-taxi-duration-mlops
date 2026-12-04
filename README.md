@@ -38,6 +38,10 @@ Matching saved-model predictions verifies a handoff, not general model quality.
 
 [Presentation and demo runbook](docs/presentations/presentation-runbook.md).
 
+For MAE/RMSE results, a training-average baseline and inspection of large errors,
+see the [model evaluation](docs/model-evaluation.md). This diagnostic preserves
+the existing cleaning rules and does not replace the served model.
+
 ## Run locally
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13.12 or
