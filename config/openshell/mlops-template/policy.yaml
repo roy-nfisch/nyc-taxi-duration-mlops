@@ -1,0 +1,96 @@
+# Complete creation-time MLOps policy; no credentials. Review binary paths.
+# Never apply blindly to an existing VM; see ../../../docs/openshell-template.md.
+---
+version: 1
+filesystem_policy:
+  include_workdir: false
+  read_only:
+  - "/opt"
+  - "/bin"
+  - "/usr"
+  - "/lib"
+  - "/lib64"
+  - "/etc"
+  - "/proc"
+  - "/sys"
+  - "/dev/urandom"
+  - "/dev/random"
+  - "/dev/zero"
+  read_write:
+  - "/sandbox"
+  - "/tmp"
+  - "/dev/null"
+  - "/dev/ptmx"
+  - "/dev/pts"
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  codex_sign_in:
+    binaries:
+    - path: "/opt/codex/bin/codex"
+    - path: "/usr/local/bin/codex"
+    endpoints:
+    - host: auth.openai.com
+      port: 443
+      protocol: tcp
+    - host: chatgpt.com
+      port: 443
+      protocol: tcp
+  python_package_downloads:
+    name: python-package-downloads
+    binaries:
+    - path: "/sandbox/.local/share/uv/tools/uv/bin/uv"
+    endpoints:
+    - host: pypi.org
+      port: 443
+      protocol: rest
+      enforcement: enforce
+      rules:
+      - allow:
+          method: GET
+          path: "/simple/**"
+      - allow:
+          method: HEAD
+          path: "/simple/**"
+    - host: files.pythonhosted.org
+      port: 443
+      protocol: rest
+      enforcement: enforce
+      rules:
+      - allow:
+          method: GET
+          path: "/packages/**"
+      - allow:
+          method: HEAD
+          path: "/packages/**"
+  taxi_dataset:
+    binaries:
+    - path: "/usr/bin/curl"
+    endpoints:
+    - host: d37ci6vzurychx.cloudfront.net
+      port: 443
+      protocol: rest
+      enforcement: enforce
+      rules:
+      - allow:
+          method: GET
+          path: "/trip-data/green_tripdata_2024-01.parquet"
+      - allow:
+          method: HEAD
+          path: "/trip-data/green_tripdata_2024-01.parquet"
+  taxi_repository_read:
+    binaries:
+    - path: "/usr/bin/git"
+    - path: "/usr/lib/git-core/git-remote-http"
+    endpoints:
+    - host: github.com
+      port: 443
+      protocol: rest
+      enforcement: enforce
+      rules:
+      - allow:
+          method: GET
+          path: "/roy-nfisch/nyc-taxi-duration-mlops.git/info/refs*"
+      - allow:
+          method: POST
+          path: "/roy-nfisch/nyc-taxi-duration-mlops.git/git-upload-pack"
