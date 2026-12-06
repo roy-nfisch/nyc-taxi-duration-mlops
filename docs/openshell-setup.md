@@ -17,6 +17,13 @@ For SSH keys, hostname selection and connection errors, follow the
 It covers the separate Mac relay and OpenShell host-key checks. Do not copy
 private SSH files or tokens into this repository.
 
+## Create a fresh MLOps environment
+
+Use the [MLOps sandbox template](openshell-template.md)
+for a separate new environment. It keeps the software-image recipe and
+creation-time policy explicit, attaches no credentials, and does not replace
+or synchronize either existing checkout.
+
 ## Open the development environment
 
 If Jupyter and SSH already work, do not restart the sandbox or start another
